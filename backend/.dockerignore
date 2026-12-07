@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+ket_qua/
+video_ra/*.mp4
+du_lieu.db

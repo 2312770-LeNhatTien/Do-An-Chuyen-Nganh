@@ -1,0 +1,25 @@
+# python
+__pycache__/
+*.pyc
+backend/moitruong/
+backend/du_lieu.db
+backend/ket_qua/
+backend/video_ra/
+backend/kernel.errors.txt
+
+# flutter
+app_tam/.dart_tool/
+app_tam/build/
+app_tam/.flutter-plugins-dependencies
+**/ephemeral/
+app_tam/android/.gradle/
+app_tam/android/local.properties
+*.iml
+.idea/
+*.log
+
+# khong day len
+_sao_luu/
+Downloads/
+THAY_DOI_PHIEN_BAN_3.md
+*.tgz

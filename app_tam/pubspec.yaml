@@ -1,0 +1,46 @@
+name: dem_than_la
+description: Ứng dụng đếm số lượng cây rau và giám sát mật độ phát triển nông sản
+publish_to: 'none'
+version: 3.0.0+3
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Chữ tiếng Việt cho lịch chọn ngày, nút Huỷ/OK có sẵn của Flutter.
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.0
+  image_picker: ^1.0.7
+  shared_preferences: ^2.2.2
+  camera: ^0.12.0
+  web_socket_channel: ^3.0.3
+  wakelock_plus: ^1.7.0
+  video_player: ^2.10.0
+  share_plus: ^13.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Be Vietnam Pro (giay phep SIL OFL) - phong chu thiet ke rieng cho tieng
+  # Viet, dong goi san trong app nen khong can mang.
+  fonts:
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BeVietnamPro-ExtraBold.ttf
+          weight: 800
