@@ -93,7 +93,6 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
   final _oMatKhau = TextEditingController();
   bool _anMatKhau = true;
   bool _dangGui = false;
-  bool _hienMatKhau = false;
   String? _loi;
 
   @override
@@ -283,26 +282,23 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text('Đăng nhập', style: Chu.tieuDe),
-                    const SizedBox(height: 4),
-                    const Text(
-                        'Dùng tài khoản Google để bắt đầu. Vườn và số liệu '
-                        'của bạn chỉ mình bạn xem được.',
-                        style: Chu.phu),
                     const SizedBox(height: 18),
-                    _nutGoogle(),
+                    ..._oMatKhauDangNhap(),
                     if (_loi != null) ...[
                       const SizedBox(height: 14),
                       _hopLoi(),
                     ],
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _hienMatKhau = !_hienMatKhau),
-                      child: Text(_hienMatKhau
-                          ? 'Ẩn đăng nhập bằng mật khẩu'
-                          : 'Đăng nhập bằng tên đăng nhập'),
-                    ),
-                    if (_hienMatKhau) ..._oMatKhauDangNhap(),
+                    const SizedBox(height: 18),
+                    const Row(children: [
+                      Expanded(child: Divider(color: Mau.vien)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('hoặc', style: Chu.phu),
+                      ),
+                      Expanded(child: Divider(color: Mau.vien)),
+                    ]),
+                    const SizedBox(height: 18),
+                    _nutGoogle(),
                   ],
                 ),
               ),
@@ -373,7 +369,6 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
       );
 
   List<Widget> _oMatKhauDangNhap() => [
-        const SizedBox(height: 6),
         TextField(
           controller: _oTen,
           style: Chu.than,

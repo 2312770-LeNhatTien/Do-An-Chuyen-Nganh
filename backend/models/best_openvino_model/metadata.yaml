@@ -1,6 +1,6 @@
-description: Ultralytics YOLO11n-seg model trained on /content/gop/data.yaml
+description: Ultralytics YOLO11n-seg model trained on /content/du_lieu_tron/data.yaml
 author: Ultralytics
-date: '2026-11-25T14:47:23.085182'
+date: '2026-12-08T15:15:03.871305'
 version: 8.3.0
 license: AGPL-3.0 License (https://ultralytics.com/license)
 docs: https://docs.ultralytics.com
@@ -13,3 +13,4 @@ imgsz:
 names:
   0: xa_lach
   1: bap_cai
+  2: sup_lo

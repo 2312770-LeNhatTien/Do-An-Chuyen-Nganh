@@ -5,7 +5,7 @@ import '../theme.dart';
 import '../widgets/chung.dart';
 
 /// Cài đặt → Mô hình AI: mô hình đang dùng, bộ dữ liệu, các loại cây
-/// nhận ra được, kết quả đánh giá, giấy phép và cách thêm loại cây mới.
+/// nhận ra được, kết quả đánh giá, quy trình làm mô hình và giấy phép.
 ///
 /// Số liệu huấn luyện máy chủ đọc thẳng từ tệp best.pt, nên thay mô hình
 /// mới (thêm loại cây) thì trang này tự cập nhật.
@@ -65,8 +65,8 @@ class _ManHinhMoHinhAIState extends State<ManHinhMoHinhAI> {
                 _danhGia(),
                 const TieuDeMuc('Huấn luyện'),
                 _huanLuyen(),
-                const TieuDeMuc('Thêm loại cây mới'),
-                _themLoai(),
+                const TieuDeMuc('Quy trình'),
+                _quyTrinh(),
                 const TieuDeMuc('Giấy phép'),
                 _giayPhep(),
               ],
@@ -192,16 +192,23 @@ class _ManHinhMoHinhAIState extends State<ManHinhMoHinhAI> {
       );
 
   Widget _boDuLieu() {
-    final d = _m('bo_du_lieu');
-    return _bang([
-      ('Tên', '${d['ten'] ?? ''}'),
-      ('Nguồn', '${d['nguon'] ?? ''}'),
-      ('Quy mô', '${d['so_anh']} ảnh · khoảng ${d['so_cay']} cây'),
-      ('Chia dữ liệu', '${d['chia'] ?? ''}'),
-      ('Thời gian chụp', '${d['thoi_gian'] ?? ''}'),
-      ('Giai đoạn', '${d['giai_doan'] ?? ''}'),
-      ('Cách chụp', '${d['cach_chup'] ?? ''}'),
-    ]);
+    final ds = ((_j?['bo_du_lieu'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    return Column(
+      children: [
+        for (final d in ds) ...[
+          _bang([
+            ('Bộ dữ liệu', '${d['ten']}'),
+            ('Loại cây', '${d['loai_cay']}'),
+            ('Quy mô', '${d['so_anh']} ảnh · khoảng ${d['so_cay']} cây'),
+            ('Nguồn', '${d['nguon']}'),
+            ('Giấy phép', '${d['giay_phep']}'),
+          ]),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
   }
 
   Widget _danhGia() {
@@ -234,25 +241,22 @@ class _ManHinhMoHinhAIState extends State<ManHinhMoHinhAI> {
 
   Widget _huanLuyen() {
     final h = _m('huan_luyen');
-    final m = _m('mo_hinh');
     return _bang([
       ('Nơi huấn luyện', '${h['noi_huan_luyen'] ?? ''}'),
       ('Số vòng (epoch)', '${h['so_epoch'] ?? '—'}'),
       ('Cỡ ảnh', '${h['kich_thuoc_anh'] ?? '—'} px'),
       ('Batch', '${h['batch'] ?? '—'}'),
-      ('Ngày huấn luyện', '${m['ngay_huan_luyen'] ?? ''}'),
       ('Ngưỡng tin cậy', 'mặc định ${_j?['nguong_tin_cay_mac_dinh']}, đổi trong Cài đặt'),
     ]);
   }
 
-  Widget _themLoai() {
+  Widget _quyTrinh() {
     const buoc = [
-      'Chụp ảnh loại cây mới từ trên xuống, ở nhiều giai đoạn.',
-      'Gán nhãn trên CVAT với tên lớp không dấu, ví dụ cai_thao.',
-      'Gộp với bộ dữ liệu cũ, huấn luyện lại trên Google Colab.',
-      'Chép best.pt mới vào thư mục models của máy chủ, chạy lại máy chủ.',
-      'Quản lý vào Loại cây và ngưỡng mật độ, thêm loại cây tên "Cải thảo" '
-          '(mã tự sinh cai_thao, trùng tên lớp).',
+      ('Thu thập', 'Chụp ảnh ruộng rau nhìn từ trên xuống.'),
+      ('Gán nhãn', 'Khoanh viền từng cây trên CVAT.'),
+      ('Huấn luyện', 'Train YOLO11n-seg trên Google Colab.'),
+      ('Đánh giá', 'Đo mAP, Precision, Recall trên ảnh kiểm tra.'),
+      ('Ứng dụng', 'Đưa mô hình lên máy chủ để app đếm cây.'),
     ];
     return TheMem(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -278,7 +282,12 @@ class _ManHinhMoHinhAIState extends State<ManHinhMoHinhAI> {
                             color: Colors.white)),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(buoc[i], style: Chu.than)),
+                  Expanded(
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(text: '${buoc[i].$1}  ', style: Chu.nhan),
+                      TextSpan(text: buoc[i].$2, style: Chu.than),
+                    ])),
+                  ),
                 ],
               ),
             ),

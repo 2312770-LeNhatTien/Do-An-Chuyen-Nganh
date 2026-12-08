@@ -262,7 +262,7 @@ class ManHinhHuongDan extends StatelessWidget {
                 'Cả khu vực'),
             _hangSoSanh('Đo mật độ', 'Chính xác hơn', 'Trung bình',
                 'Trung bình'),
-            _hangSoSanh('Chờ bao lâu', 'Vài giây', 'Khoảng một phút',
+            _hangSoSanh('Chờ bao lâu', 'Vài giây', 'Khoảng 20 giây',
                 'Thấy ngay khi đi', cuoi: true),
           ],
         ),

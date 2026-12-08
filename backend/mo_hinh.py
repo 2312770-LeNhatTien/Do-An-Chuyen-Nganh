@@ -1,7 +1,7 @@
 """
 Thong tin mo hinh AI cho trang Cai dat > Mo hinh AI trong app.
 
-So lieu huan luyen (mAP, so epoch, ngay train...) doc thang tu tep best.pt
+So lieu huan luyen (mAP, so epoch...) doc thang tu tep best.pt
 nen thay mo hinh moi la app tu hien so moi. Thong tin bo du lieu ghi trong
 config.BO_DU_LIEU.
 """
@@ -31,7 +31,6 @@ def _doc_best_pt(mtime):
         "so_tham_so": so_tham_so,
         "tham_so": ck.get("train_args", {}) or {},
         "chi_so": ck.get("train_metrics", {}) or {},
-        "ngay": (ck.get("date") or "")[:10],
         "ban_ultralytics": ck.get("version", ""),
     }
 
@@ -62,7 +61,6 @@ def thong_tin_mo_hinh(_=Depends(nguoi_dung_hien_tai)):
             "dung_luong_mb": round(config.DUONG_DAN_MODEL.stat().st_size / 2**20, 1),
             "so_tham_so": pt["so_tham_so"],
             "thiet_bi": thiet_bi,
-            "ngay_huan_luyen": pt["ngay"],
         },
         "huan_luyen": {
             "so_epoch": ts.get("epochs"),
@@ -81,7 +79,6 @@ def thong_tin_mo_hinh(_=Depends(nguoi_dung_hien_tai)):
         "nguong_tin_cay_mac_dinh": config.CONF_MIN,
         "giay_phep": [
             {"ten": "Mô hình YOLO11 (Ultralytics)", "giay_phep": "AGPL-3.0"},
-            {"ten": "Bộ dữ liệu ảnh rau", "giay_phep": config.BO_DU_LIEU["giay_phep"]},
             {"ten": "Phông chữ Be Vietnam Pro", "giay_phep": "SIL Open Font License 1.1"},
         ],
     }

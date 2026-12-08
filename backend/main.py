@@ -96,6 +96,8 @@ def khoi_dong():
     model_video = dem_cay.nap_mo_hinh()
     mo_hinh.thiet_bi = dem_cay.ten_mo_hinh(model_anh)
     vua_tao = db.khoi_tao(tai_khoan.bam_mat_khau)
+    for ten in db.them_loai_cay_cua_mo_hinh(model_anh.names.values()):
+        print(f"Đã thêm loại cây mới từ mô hình: {ten}")
     print(f"Đã nạp mô hình: {dem_cay.ten_mo_hinh(model_anh)}")
     print(f"Cơ sở dữ liệu: {db.DUONG_DAN_DB}")
     if vua_tao:

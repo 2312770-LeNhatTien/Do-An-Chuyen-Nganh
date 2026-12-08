@@ -75,22 +75,20 @@ SO_DOAN_VIDEO = 3
 LOAI_RAU_BAN_DAU = {
     "xa_lach": {"ten": "Xà lách", "min": 20, "max": 25},
     "bap_cai": {"ten": "Bắp cải", "min": 4, "max": 6},
+    "sup_lo":  {"ten": "Súp lơ",  "min": 3, "max": 5},
 }
 
 # --- Thong tin bo du lieu, hien o Cai dat > Mo hinh AI ---
 # So lieu huan luyen (mAP, so epoch...) doc thang tu best.pt, khong ghi o day.
 # Them loai cay moi thi sua lai cho dung.
-BO_DU_LIEU = {
-    "ten": "Bộ ảnh rau của nhóm",
-    "nguon": "Nhóm tự chụp tại 3 vườn rau và tự gán nhãn trên CVAT",
-    "so_anh": 126,
-    "so_cay": 3000,
-    "chia": "103 ảnh huấn luyện · 23 ảnh kiểm tra",
-    "thoi_gian": "Tháng 8 – 10/2026",
-    "giai_doan": "Cây 1 tuần, 2 tuần và 1 tháng sau trồng",
-    "cach_chup": "Chụp thẳng từ trên xuống, mỗi ảnh 12–20 cây",
-    "giay_phep": "Thuộc nhóm thực hiện đồ án, dùng cho học tập và nghiên cứu",
-}
+BO_DU_LIEU = [
+    {"ten": "xa_lach.zip", "loai_cay": "Xà lách", "so_anh": 81, "so_cay": 1300,
+     "nguon": "Nhóm 12", "giay_phep": "Thuộc nhóm, dùng cho học tập"},
+    {"ten": "bap_cai.zip", "loai_cay": "Bắp cải", "so_anh": 45, "so_cay": 1600,
+     "nguon": "Nhóm 12", "giay_phep": "Thuộc nhóm, dùng cho học tập"},
+    {"ten": "GrowliFlower", "loai_cay": "Súp lơ", "so_anh": 450, "so_cay": 1400,
+     "nguon": "Kierdorf và cộng sự (2022)", "giay_phep": "Chưa công bố, dùng cho học tập"},
+]
 
 # --- Tai khoan ---
 # Tai khoan quan ly duoc tao tu dong khi chua co nguoi dung nao.
@@ -107,7 +105,9 @@ SO_NGAY_GIU_DANG_NHAP = 30
 # Credentials), dang 1234-abc.apps.googleusercontent.com. App lay ma nay tu
 # may chu nen doi o day la xong, khong phai build lai app.
 # De trong thi app an nut "Dang nhap bang Google".
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_ID = os.environ.get(
+    "GOOGLE_CLIENT_ID",
+    "478061115312-stthc7tnr12abh1fqcup51hrfk19n0da.apps.googleusercontent.com")
 
 # --- Uoc tinh dien tich khung hinh ---
 # Anh khong mang thong tin khoang cach nen phai uoc tinh dien tich

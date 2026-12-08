@@ -374,7 +374,7 @@ class TrangChuState extends State<TrangChu> {
               const SizedBox(height: 10),
               Text(
                 _laVideo
-                    ? 'Video phải quét qua từng khung hình\nnên mất khoảng một phút'
+                    ? 'Video phải quét qua từng khung hình\nnên mất khoảng 20 giây'
                     : 'Khoảng năm giây',
                 textAlign: TextAlign.center,
                 style: Chu.phu,

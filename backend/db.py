@@ -458,6 +458,20 @@ def loai_rau_mac_dinh():
         return dict(r) if r else None
 
 
+def them_loai_cay_cua_mo_hinh(ds_lop):
+    """Mo hinh co lop moi (vd sup_lo) ma danh muc chua co thi them tu config."""
+    da_them = []
+    with ket_noi() as c:
+        for ma in ds_lop:
+            v = config.LOAI_RAU_BAN_DAU.get(ma)
+            if not v or c.execute("SELECT 1 FROM loai_rau WHERE ma = ?", (ma,)).fetchone():
+                continue
+            c.execute("INSERT OR IGNORE INTO loai_rau (ma, ten, mat_do_min, mat_do_max)"
+                      " VALUES (?,?,?,?)", (ma, v["ten"], v["min"], v["max"]))
+            da_them.append(v["ten"])
+    return da_them
+
+
 def them_loai_rau(ten, mat_do_min, mat_do_max, ghi_chu=""):
     ma = tao_ma(ten)
     with ket_noi() as c:
