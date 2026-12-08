@@ -9,6 +9,9 @@ pillow>=10.0
 imageio-ffmpeg>=0.5
 reportlab>=4.0
 matplotlib>=3.7
+# dang nhap bang Google (kiem tra ID token)
+google-auth>=2.30
+requests>=2.31
 # tuy chon: tang toc dem truc tiep (xem config.py)
 # openvino==2025.4.1
 # tuy chon: may co card NVIDIA thi cai torch ban GPU de chay nhanh hon

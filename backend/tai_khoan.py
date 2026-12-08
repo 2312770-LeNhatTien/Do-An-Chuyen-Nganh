@@ -7,15 +7,24 @@ BAM MAT KHAU
     lap 200.000 lan de do mat khau bang cach thu lien tuc rat cham.
     Luu dang:  pbkdf2_sha256$200000$<muoi>$<ket qua bam>
 
-DANG NHAP
+DANG NHAP BANG GOOGLE (cach chinh)
+    App mo hop chon tai khoan Google, Google tra cho app mot "ID token" da
+    ky. App gui token len /dang-nhap-google, may chu hoi thu vien google-auth
+    xem chu ky co dung cua Google va dung ma client cua minh khong, roi lay
+    email, ten, anh. Email lan dau thay thi tu tao tai khoan (vai tro nguoi
+    dung, kem mot vuon trong). Mat khau Google khong bao gio qua may chu.
+
+DANG NHAP BANG MAT KHAU (tai khoan admin, demo khi khong co mang)
     Dang nhap dung thi may chu sinh mot ma ngau nhien (token), luu vao bang
     phien_dang_nhap kem han su dung. App gui ma nay o moi yeu cau:
         Authorization: Bearer <token>
     Dang xuat, doi mat khau hoac bi khoa tai khoan thi ma bi xoa.
 
 PHAN QUYEN
-    quan_ly    quan ly nguoi dung, loai cay, khu vuc; xoa moi lan do
-    nhan_vien  do, xem so lieu; chi xoa lan do cua chinh minh
+    Moi tai khoan la chu vuon cua minh: chi thay vuon, khu vuc, lan do,
+    canh bao cua minh.
+    quan_ly     them: quan ly nguoi dung, loai cay va nguong mat do
+    nguoi_dung  dung app binh thuong
 """
 import hashlib
 import hmac
@@ -30,7 +39,7 @@ import config
 import db
 
 SO_LAN_LAP = 200_000
-VAI_TRO = {"quan_ly": "Quản lý", "nhan_vien": "Nhân viên"}
+VAI_TRO = {"quan_ly": "Quản lý", "nguoi_dung": "Người dùng"}
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +118,11 @@ class NguoiDungMoi(BaseModel):
     ten_dang_nhap: str
     mat_khau: str
     ho_ten: str
-    vai_tro: str = "nhan_vien"
+    vai_tro: str = "nguoi_dung"
+
+
+class DangNhapGoogle(BaseModel):
+    id_token: str
 
 
 class SuaNguoiDung(BaseModel):
@@ -121,9 +134,14 @@ class SuaNguoiDung(BaseModel):
 
 def _cong_khai(nd):
     """Bo cac truong khong gui cho app."""
-    return {k: nd[k] for k in ("id", "ten_dang_nhap", "ho_ten", "vai_tro",
-                               "dang_hoat_dong", "ngay_tao") if k in nd} | \
-        {"ten_vai_tro": VAI_TRO.get(nd["vai_tro"], nd["vai_tro"])}
+    kq = {k: nd[k] for k in ("id", "ten_dang_nhap", "ho_ten", "vai_tro",
+                             "dang_hoat_dong", "ngay_tao", "email", "anh")
+          if k in nd}
+    if "co_mat_khau" in nd:
+        kq["co_mat_khau"] = bool(nd["co_mat_khau"])
+    elif "mat_khau" in nd:
+        kq["co_mat_khau"] = bool(nd["mat_khau"])
+    return kq | {"ten_vai_tro": VAI_TRO.get(nd["vai_tro"], nd["vai_tro"])}
 
 
 def _kiem_tra_mat_khau_moi(mk: str):
@@ -137,14 +155,51 @@ def dang_nhap(body: DangNhap):
     # cung mot thong bao cho sai ten va sai mat khau, khong lo ten nao co that
     if nd is None or not kiem_tra_mat_khau(body.mat_khau, nd["mat_khau"]):
         raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
+    return _cap_phien(nd)
+
+
+def _cap_phien(nd):
     if not nd["dang_hoat_dong"]:
         raise HTTPException(403, "Tài khoản đã bị khoá, liên hệ quản lý")
-
     token = secrets.token_urlsafe(32)
     het_han = (datetime.now() + timedelta(days=config.SO_NGAY_GIU_DANG_NHAP)
                ).isoformat(timespec="seconds")
     db.tao_phien(token, nd["id"], het_han)
-    return {"token": token, "nguoi_dung": _cong_khai(nd)}
+    return {"token": token, "nguoi_dung": _cong_khai(db.lay_nguoi_dung(nd["id"]))}
+
+
+def _kiem_tra_token_google(token):
+    """Tra ve thong tin tai khoan neu token do Google ky cho dung app nay."""
+    from google.auth.transport import requests as g_requests
+    from google.oauth2 import id_token
+    try:
+        return id_token.verify_oauth2_token(token, g_requests.Request(),
+                                            config.GOOGLE_CLIENT_ID)
+    except ValueError:
+        raise HTTPException(401, "Đăng nhập Google không hợp lệ, thử lại")
+    except Exception:
+        raise HTTPException(503, "Máy chủ không kết nối được Google để "
+                                 "kiểm tra. Kiểm tra mạng của máy tính.")
+
+
+@router.post("/dang-nhap-google")
+def dang_nhap_google(body: DangNhapGoogle):
+    """Đăng nhập bằng tài khoản Google bất kỳ. Lần đầu thì tự tạo tài khoản."""
+    if not config.GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "Máy chủ chưa cài mã Google (GOOGLE_CLIENT_ID)")
+    tt = _kiem_tra_token_google(body.id_token)
+    email = (tt.get("email") or "").lower()
+    if not email or not tt.get("email_verified", False):
+        raise HTTPException(401, "Tài khoản Google chưa xác minh email")
+    sub, ten, anh = tt["sub"], tt.get("name") or email.split("@")[0], tt.get("picture")
+
+    nd = db.tim_nguoi_dung_google(sub, email)
+    if nd is None:
+        nd = db.lay_nguoi_dung(db.them_nguoi_dung_google(sub, email, ten, anh),
+                               kem_mat_khau=True)
+    else:
+        db.cap_nhat_google(nd["id"], sub, email, anh)
+    return _cap_phien(nd)
 
 
 @router.post("/dang-xuat")
@@ -161,6 +216,8 @@ def toi(nd=Depends(nguoi_dung_hien_tai)):
 @router.post("/doi-mat-khau")
 def doi_mat_khau(body: DoiMatKhau, nd=Depends(nguoi_dung_hien_tai)):
     day_du = db.lay_nguoi_dung(nd["id"], kem_mat_khau=True)
+    if not day_du["mat_khau"]:
+        raise HTTPException(400, "Tài khoản Google không dùng mật khẩu")
     if not kiem_tra_mat_khau(body.mat_khau_cu, day_du["mat_khau"]):
         raise HTTPException(400, "Mật khẩu hiện tại không đúng")
     _kiem_tra_mat_khau_moi(body.mat_khau_moi)
@@ -173,7 +230,7 @@ def doi_mat_khau(body: DoiMatKhau, nd=Depends(nguoi_dung_hien_tai)):
 
 @router.get("/nguoi-dung")
 def danh_sach(_=Depends(can_quan_ly)):
-    return [_cong_khai(x) | {"so_lan_do": x["so_lan_do"]}
+    return [_cong_khai(x) | {"so_lan_do": x["so_lan_do"], "so_vuon": x["so_vuon"]}
             for x in db.danh_sach_nguoi_dung()]
 
 
@@ -205,7 +262,7 @@ def sua(nguoi_dung_id: int, body: SuaNguoiDung, _=Depends(can_quan_ly)):
         raise HTTPException(400, "Vai trò không hợp lệ")
 
     # khong de trang trai mat het quan ly: tu ha quyen, tu khoa minh...
-    mat_quyen = (body.vai_tro == "nhan_vien") or (body.dang_hoat_dong is False)
+    mat_quyen = (body.vai_tro == "nguoi_dung") or (body.dang_hoat_dong is False)
     if (mat_quyen and nd["vai_tro"] == "quan_ly"
             and db.dem_quan_ly_con_hoat_dong(tru_id=nguoi_dung_id) == 0):
         raise HTTPException(400, "Phải còn ít nhất một tài khoản quản lý")

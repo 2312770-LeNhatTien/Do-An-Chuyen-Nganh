@@ -7,8 +7,10 @@ import '../widgets/chung.dart';
 import 'cai_dat.dart';
 import 'dang_nhap.dart';
 import 'huong_dan.dart';
+import 'mo_hinh_ai.dart';
 import 'quan_ly_loai_rau.dart';
 import 'quan_ly_nguoi_dung.dart';
+import 'vuon.dart';
 
 /// Tab Cài đặt: thông tin người dùng, cài đặt đo, phần quản lý (chỉ
 /// tài khoản quản lý thấy), đổi mật khẩu, đăng xuất.
@@ -39,6 +41,7 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
         nutDongY: 'Đăng xuất');
     if (!dongY) return;
     await ApiService.dangXuat();
+    await dangXuatGoogle();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(context,
         MaterialPageRoute(builder: (_) => const ManHinhDangNhap()), (_) => false);
@@ -142,6 +145,7 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
                         width: 60,
                         height: 60,
                         alignment: Alignment.center,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.18),
                           shape: BoxShape.circle,
@@ -149,7 +153,10 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
                               color: Colors.white.withValues(alpha: 0.4),
                               width: 1.5),
                         ),
-                        child: Text(
+                        child: (toi?.anh ?? '').isNotEmpty
+                            ? Image.network(toi!.anh!,
+                                width: 60, height: 60, fit: BoxFit.cover)
+                            : Text(
                           (toi == null || toi.hoTen.trim().isEmpty)
                               ? '?'
                               : toi.hoTen.trim().split(' ').last[0],
@@ -172,7 +179,10 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white)),
                             const SizedBox(height: 2),
-                            Text('@${toi?.tenDangNhap ?? ''}',
+                            Text(
+                                toi?.email ?? '@${toi?.tenDangNhap ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     fontFamily: Chu.font,
                                     fontSize: 14,
@@ -202,6 +212,17 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
             ),
           ),
 
+          // --- vườn ---
+          const TieuDeMuc('Vườn của tôi'),
+          _nhom([
+            _muc(Icons.yard_rounded, 'Vườn và khu vực',
+                'Thêm, sửa, xoá vườn và các khu vực trong vườn', () async {
+              await Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const ManHinhVuon()));
+              if (context.mounted) KhungChinh.cua(context)?.duLieuDaDoi();
+            }),
+          ]),
+
           // --- đo ---
           const TieuDeMuc('Đo'),
           _nhom([
@@ -225,6 +246,11 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
                 _taiCaiDat();
               },
             ),
+            _muc(Icons.memory_rounded, 'Mô hình AI',
+                'Bộ dữ liệu, loại cây nhận ra được, độ chính xác', () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const ManHinhMoHinhAI()));
+            }),
           ]),
 
           // --- quản lý ---
@@ -232,7 +258,7 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
             const TieuDeMuc('Quản lý'),
             _nhom([
               _muc(Icons.group_rounded, 'Người dùng',
-                  'Thêm tài khoản, phân quyền, khoá', () {
+                  'Xem tài khoản, phân quyền, khoá', () {
                 Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -244,12 +270,7 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => const ManHinhQuanLyLoaiRau()));
-                if (mounted) KhungChinh.cua(context)?.duLieuDaDoi();
-              }),
-              _muc(Icons.grid_view_rounded, 'Khu vực',
-                  'Thêm, sửa, xoá khu vực trồng', () {
-                final khung = KhungChinh.cua(context);
-                khung?.chuyenTab(KhungChinhState.tabDashboard);
+                if (context.mounted) KhungChinh.cua(context)?.duLieuDaDoi();
               }),
             ]),
           ],
@@ -257,9 +278,14 @@ class _ManHinhTaiKhoanState extends State<ManHinhTaiKhoan> {
           // --- tài khoản ---
           const TieuDeMuc('Tài khoản'),
           _nhom([
-            _muc(Icons.lock_reset_rounded, 'Đổi mật khẩu',
-                'Sẽ phải đăng nhập lại', _doiMatKhau),
-            _muc(Icons.dns_rounded, 'Máy chủ', ApiService.diaChi, null),
+            if (toi?.coMatKhau ?? false)
+              _muc(Icons.lock_reset_rounded, 'Đổi mật khẩu',
+                  'Sẽ phải đăng nhập lại', _doiMatKhau),
+            _muc(Icons.settings_ethernet_rounded, 'Kết nối máy chủ',
+                'Chạm để xem hoặc đổi địa chỉ', () async {
+              await moDoiMayChu(context);
+              if (mounted) setState(() {});
+            }),
             _muc(Icons.menu_book_rounded, 'Hướng dẫn sử dụng',
                 'Cách chụp và đọc kết quả', () {
               Navigator.push(context,

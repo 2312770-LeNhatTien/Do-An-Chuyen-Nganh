@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../khung_chinh.dart';
 import '../theme.dart';
+import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
 import '../widgets/dien_bien.dart';
 import '../widgets/dong_lan_do.dart';
@@ -36,6 +37,9 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
 
   /// Khoảng thời gian của biểu đồ: 7, 14 ngày, 0 = cả vụ.
   int _khoang = 0;
+
+  /// Chữ trong ô tìm khu vực / vườn ở phần tổng quan.
+  String _tim = '';
 
   KhuVuc? get _kv => _ds.where((k) => k.id == _kvId).firstOrNull;
 
@@ -106,13 +110,16 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           builder: (_) => ManHinhXuatBaoCao(khuVucId: _kvId)));
 
   Future<void> _moChonKhuVuc() async {
-    final chon = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (c) => _BangChonKhuVuc(ds: _ds, dangChon: _kvId),
+    final chon = await chonKhuVuc(
+      context,
+      ds: _ds,
+      dangChon: _kvId,
+      nhanKhong: 'Toàn bộ khu vực',
+      phuKhong: 'Tổng quan tất cả vườn',
+      dangChonKhong: _kvId == null,
     );
     if (chon == null || !mounted) return;
-    chonKhuVucTheoId(chon < 0 ? null : chon);
+    chonKhuVucTheoId(chon.khuVuc?.id);
   }
 
   // -------------------------------------------------------------------
@@ -125,15 +132,27 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
         toolbarHeight: 68,
         title: const Text('Dashboard'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.ios_share_rounded, size: 24),
-            tooltip: 'Xuất báo cáo',
-            onPressed: _xuatBaoCao,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.tonalIcon(
+              onPressed: _xuatBaoCao,
+              icon: const Icon(Icons.ios_share_rounded, size: 19),
+              label: const Text('Xuất báo cáo'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 42),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: Mau.laNhat,
+                foregroundColor: Mau.laGia,
+                textStyle: const TextStyle(
+                    fontFamily: Chu.font,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
-          const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: (ApiService.laQuanLy && kv == null && !_dangTai)
+      floatingActionButton: (kv == null && !_dangTai)
           ? FloatingActionButton.extended(
               onPressed: _them,
               icon: const Icon(Icons.add_rounded),
@@ -171,7 +190,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
     final ten = kv == null
         ? 'Toàn bộ khu vực'
         : [
-            kv.ten,
+            kv.tenDayDu,
             kv.tenLoaiRau,
             if (kv.soNgaySauTrong != null) 'ngày ${kv.soNgaySauTrong}',
           ].join(' · ');
@@ -223,18 +242,53 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
         ],
         TieuDeMuc('Các khu vực (${_ds.length})'),
         if (_ds.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
             child: Text(
-              ApiService.laQuanLy
-                  ? 'Chưa có khu vực nào. Bấm "Thêm khu vực" để '
-                      'tạo khu vực đầu tiên.'
-                  : 'Chưa có khu vực nào. Nhờ quản lý tạo khu vực.',
+              'Chưa có khu vực nào. Bấm "Thêm khu vực" để tạo khu vực đầu tiên.',
               style: Chu.phu,
             ),
           ),
-        ..._ds.map(_theKhuVuc),
+        if (_ds.length > 3)
+          Padding(
+            padding: const EdgeInsets.only(bottom: KC.m),
+            child: OTimKiem(
+                goiY: 'Tìm khu vực hoặc vườn',
+                onDoi: (v) => setState(() => _tim = v)),
+          ),
+        ..._theoVuon(),
       ];
+
+  /// Thẻ khu vực gom theo vườn, có tiêu đề tên vườn.
+  List<Widget> _theoVuon() {
+    final loc = _ds.where((k) => k.khop(_tim)).toList();
+    if (loc.isEmpty && _tim.isNotEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text('Không tìm thấy khu vực nào', style: Chu.phu),
+        )
+      ];
+    }
+    final nhom = <String, List<KhuVuc>>{};
+    for (final k in loc) {
+      nhom.putIfAbsent(k.tenVuon.isEmpty ? 'Khác' : k.tenVuon, () => []).add(k);
+    }
+    return [
+      for (final e in nhom.entries) ...[
+        if (nhom.length > 1 || e.key != 'Khác')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+            child: Row(children: [
+              const Icon(Icons.yard_rounded, size: 18, color: Mau.laVua),
+              const SizedBox(width: 6),
+              Text(e.key, style: Chu.nhan.copyWith(color: Mau.laGia)),
+            ]),
+          ),
+        ...e.value.map(_theKhuVuc),
+      ],
+    ];
+  }
 
   Widget _boSoLieu() {
     final md = (_tk['mat_do_tb'] as num?)?.toDouble();
@@ -266,7 +320,8 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
               children: [
                 Row(
                   children: [
-                    _o('${_tk['so_khu_vuc'] ?? 0}', 'khu vực'),
+                    _o('${_tk['so_vuon'] ?? 0} · ${_tk['so_khu_vuc'] ?? 0}',
+                        'vườn · khu vực'),
                     _o('${_tk['tong_lan_do'] ?? 0}', 'lần đo'),
                     _o(cp == null ? '—' : '${cp.toStringAsFixed(0)}%',
                         'che phủ TB'),
@@ -653,94 +708,4 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           ],
         ),
       );
-}
-
-/// Bảng chọn khu vực cho Dashboard. Trả về id, -1 = toàn bộ khu vực.
-class _BangChonKhuVuc extends StatelessWidget {
-  final List<KhuVuc> ds;
-  final int? dangChon;
-  const _BangChonKhuVuc({required this.ds, this.dangChon});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget dong(
-            {required Widget dau,
-            required String ten,
-            required String phu,
-            required bool chon,
-            required int giaTri}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: TheMem(
-            bo: Bo.vua,
-            padding: const EdgeInsets.all(10),
-            mau: chon ? Mau.laNhat : Mau.the,
-            onTap: () => Navigator.pop(context, giaTri),
-            child: Row(
-              children: [
-                dau,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(ten, style: Chu.nhan),
-                      Text(phu, style: Chu.phu),
-                    ],
-                  ),
-                ),
-                if (chon)
-                  const Icon(Icons.check_circle_rounded, color: Mau.laGia),
-              ],
-            ),
-          ),
-        );
-
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.6,
-      maxChildSize: 0.92,
-      builder: (_, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        children: [
-          Center(
-            child: Container(
-              width: 44,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Mau.nenSau,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const Text('Chọn khu vực', style: Chu.tieuDeLon),
-          const SizedBox(height: 12),
-          dong(
-            dau: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                  gradient: Mau.gradientLa,
-                  borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.dashboard_rounded, color: Colors.white),
-            ),
-            ten: 'Toàn bộ khu vực',
-            phu: 'Tổng quan cả trang trại',
-            chon: dangChon == null,
-            giaTri: -1,
-          ),
-          ...ds.map((kv) => dong(
-                dau: AnhThuNho(kv.anhDaiDien, coi: 46, bo: 12),
-                ten: kv.ten,
-                phu: '${kv.tenLoaiRau}'
-                    '${kv.lanDoCuoi != null ? ' · đo ${baoLau(kv.lanDoCuoi!)}' : ' · chưa đo'}',
-                chon: kv.id == dangChon,
-                giaTri: kv.id,
-              )),
-        ],
-      ),
-    );
-  }
 }

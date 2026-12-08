@@ -221,9 +221,8 @@ class ManHinhThongBaoState extends State<ManHinhThongBao> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          (c.tenKhuVuc == null || c.tenKhuVuc!.isEmpty)
-                              ? 'Không thuộc khu vực'
-                              : c.tenKhuVuc!,
+                          (c.viTri ?? 'Không thuộc khu vực') +
+                              (c.ghiChu.isEmpty ? '' : ' · ${c.ghiChu}'),
                           style: Chu.nhan,
                         ),
                       ),

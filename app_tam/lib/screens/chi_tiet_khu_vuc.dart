@@ -11,7 +11,7 @@ import 'sua_khu_vuc.dart';
 import 'xuat_bao_cao.dart';
 
 /// Một khu vực: thông tin, biểu đồ mật độ và độ che phủ qua các lần đo,
-/// lịch sử đo. Quản lý sửa / xoá khu vực ở đây.
+/// lịch sử đo. Chủ vườn sửa / xoá khu vực ở đây.
 class ManHinhChiTietKhuVuc extends StatefulWidget {
   final int khuVucId;
   const ManHinhChiTietKhuVuc({super.key, required this.khuVucId});
@@ -105,7 +105,7 @@ class _ManHinhChiTietKhuVucState extends State<ManHinhChiTietKhuVuc> {
                   MaterialPageRoute(
                       builder: (_) => ManHinhXuatBaoCao(khuVucId: kv.id))),
             ),
-          if (kv != null && ApiService.laQuanLy)
+          if (kv != null)
             PopupMenuButton<String>(
               onSelected: (v) => v == 'sua' ? _sua() : _xoa(),
               itemBuilder: (_) => const [
@@ -159,6 +159,7 @@ class _ManHinhChiTietKhuVucState extends State<ManHinhChiTietKhuVuc> {
 
   Widget _theThongTin(KhuVuc kv) {
     final hang = <(String, String)>[
+      if (kv.tenVuon.isNotEmpty) ('Vườn', kv.tenVuon),
       ('Loại cây', kv.tenLoaiRau),
       ('Mật độ hợp lý', '${soGon(kv.matDoMin)}–${soGon(kv.matDoMax)} cây/m²'),
       if (kv.ngayTrong != null)

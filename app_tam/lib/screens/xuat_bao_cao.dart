@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
 
 /// Xuất báo cáo: chọn khu vực, khoảng thời gian, nội dung, định dạng
@@ -39,9 +40,9 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
   static const _tenNoiDung = <(String, String, IconData)>[
     ('tom_tat', 'Tóm tắt số liệu', Icons.summarize_rounded),
     ('bieu_do', 'Biểu đồ mật độ theo thời gian', Icons.show_chart_rounded),
-    ('anh', 'Ảnh có mask và số đếm', Icons.image_rounded),
-    ('ban_do', 'Bản đồ mật độ phân bố', Icons.blur_on_rounded),
-    ('bang', 'Bảng chi tiết từng lần quét', Icons.table_rows_rounded),
+    ('anh', 'Ảnh đếm cây (viền đỏ, số thứ tự)', Icons.image_rounded),
+    ('ban_do', 'Bản đồ mật độ (thưa / vừa / dày)', Icons.blur_on_rounded),
+    ('bang', 'Bảng chi tiết từng lần đo', Icons.table_rows_rounded),
   ];
 
   KhuVuc? get _kv => _dsKhuVuc.where((k) => k.id == _kvId).firstOrNull;
@@ -125,45 +126,17 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
   }
 
   Future<void> _moChonKhuVuc() async {
-    final chon = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (c) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.55,
-        maxChildSize: 0.92,
-        builder: (_, scroll) => ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            const Text('Khu vực báo cáo', style: Chu.tieuDeLon),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: const Icon(Icons.dashboard_rounded),
-              title: const Text('Toàn bộ khu vực', style: Chu.nhan),
-              trailing: _kvId == null
-                  ? const Icon(Icons.check_circle_rounded, color: Mau.laGia)
-                  : null,
-              onTap: () => Navigator.pop(c, -1),
-            ),
-            ..._dsKhuVuc.map((kv) => ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: AnhThuNho(kv.anhDaiDien, coi: 42, bo: 11),
-                  title: Text(kv.ten, style: Chu.nhan),
-                  subtitle: Text(kv.tenLoaiRau, style: Chu.phu),
-                  trailing: kv.id == _kvId
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: Mau.laGia)
-                      : null,
-                  onTap: () => Navigator.pop(c, kv.id),
-                )),
-          ],
-        ),
-      ),
+    final chon = await chonKhuVuc(
+      context,
+      ds: _dsKhuVuc,
+      dangChon: _kvId,
+      tieuDe: 'Khu vực báo cáo',
+      nhanKhong: 'Toàn bộ khu vực',
+      phuKhong: 'Báo cáo tất cả vườn',
+      dangChonKhong: _kvId == null,
     );
     if (chon == null) return;
-    setState(() => _kvId = chon < 0 ? null : chon);
+    setState(() => _kvId = chon.khuVuc?.id);
     _capNhatXemTruoc();
   }
 
@@ -333,7 +306,7 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(kv?.ten ?? 'Toàn bộ khu vực',
+                Text(kv?.tenDayDu ?? 'Toàn bộ khu vực',
                     style: Chu.nhan.copyWith(fontSize: 16)),
                 Text(
                     kv == null

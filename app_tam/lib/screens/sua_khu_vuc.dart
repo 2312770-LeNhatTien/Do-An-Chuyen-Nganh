@@ -5,11 +5,12 @@ import '../theme.dart';
 import '../widgets/chung.dart';
 import 'quan_ly_loai_rau.dart';
 
-/// Thêm hoặc sửa một khu vực (chỉ tài khoản quản lý).
+/// Thêm hoặc sửa một khu vực trong vườn của mình.
 /// Lưu xong trả về khu vực vừa lưu qua Navigator.pop.
 class ManHinhSuaKhuVuc extends StatefulWidget {
   final KhuVuc? khuVuc; // null = thêm mới
-  const ManHinhSuaKhuVuc({super.key, this.khuVuc});
+  final int? vuonId; // thêm mới vào vườn này
+  const ManHinhSuaKhuVuc({super.key, this.khuVuc, this.vuonId});
 
   @override
   State<ManHinhSuaKhuVuc> createState() => _ManHinhSuaKhuVucState();
@@ -20,8 +21,10 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
   final _oDienTich = TextEditingController();
   final _oGhiChu = TextEditingController();
   String? _loaiRau;
+  int? _vuonId;
   DateTime? _ngayTrong;
   List<LoaiRau>? _dsRau;
+  List<Vuon> _dsVuon = [];
   bool _dangLuu = false;
 
   bool get _laSua => widget.khuVuc != null;
@@ -36,6 +39,9 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
       _oGhiChu.text = kv.ghiChu;
       _loaiRau = kv.loaiRau;
       _ngayTrong = kv.ngayTrong;
+      _vuonId = kv.vuonId;
+    } else {
+      _vuonId = widget.vuonId;
     }
     _taiRau();
   }
@@ -51,9 +57,12 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
   Future<void> _taiRau() async {
     try {
       final ds = await ApiService.layLoaiRau();
+      final vuon = await ApiService.layVuon();
       if (!mounted) return;
       setState(() {
         _dsRau = ds;
+        _dsVuon = vuon;
+        if (_vuonId == null && vuon.isNotEmpty) _vuonId = vuon.first.id;
         if (_loaiRau == null && ds.isNotEmpty) _loaiRau = ds.first.ma;
       });
     } catch (e) {
@@ -86,6 +95,10 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
       baoLoi(context, 'Chưa chọn loại cây');
       return;
     }
+    if (_vuonId == null) {
+      baoLoi(context, 'Chưa có vườn. Tạo vườn trong Cài đặt → Vườn và khu vực.');
+      return;
+    }
     double? dienTich;
     if (_oDienTich.text.trim().isNotEmpty) {
       dienTich = docSo(_oDienTich.text);
@@ -99,6 +112,7 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
     try {
       final kv = await ApiService.luuKhuVuc(
         id: widget.khuVuc?.id,
+        vuonId: _vuonId,
         ten: ten,
         loaiRau: _loaiRau!,
         dienTich: dienTich,
@@ -128,8 +142,19 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
             style: Chu.than,
             textCapitalization: TextCapitalization.sentences,
             decoration: oNhap('Tên khu vực',
-                goiY: 'Ví dụ: Nhà kính A1, Vườn sau nhà',
+                goiY: 'Ví dụ: Luống 1, Nhà kính A1',
                 icon: Icons.grass_rounded),
+          ),
+          const SizedBox(height: 14),
+          if (_dsVuon.isNotEmpty)
+          DropdownButtonFormField<int>(
+            key: ValueKey('vuon${_dsVuon.length}'),
+            initialValue: _dsVuon.any((v) => v.id == _vuonId) ? _vuonId : null,
+            items: _dsVuon
+                .map((v) => DropdownMenuItem(value: v.id, child: Text(v.ten)))
+                .toList(),
+            onChanged: (v) => setState(() => _vuonId = v),
+            decoration: oNhap('Thuộc vườn', icon: Icons.yard_rounded),
           ),
           const SizedBox(height: 18),
           const Text('Loại cây', style: Chu.tieuDe),
@@ -158,6 +183,7 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
                   contentPadding: EdgeInsets.zero,
                   activeColor: Mau.laGia,
                 )),
+          if (ApiService.laQuanLy)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(

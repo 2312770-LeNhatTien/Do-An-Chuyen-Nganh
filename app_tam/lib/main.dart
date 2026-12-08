@@ -97,7 +97,7 @@ class _KiemTraPhienState extends State<_KiemTraPhien> {
         child: TrangTrong(
           icon: Icons.wifi_off_rounded,
           tieuDe: 'Chưa kết nối được máy chủ',
-          moTa: 'Máy chủ: ${ApiService.diaChi}\n\nKiểm tra máy tính đã chạy '
+          moTa: 'Kiểm tra máy tính đã chạy '
               'máy chủ và điện thoại cùng mạng Wi-Fi.',
           nut: Column(
             children: [

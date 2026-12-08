@@ -14,8 +14,9 @@ int _soNguyen(dynamic v) => (v as num?)?.toInt() ?? 0;
 class NguoiDung {
   final int id;
   final String tenDangNhap, hoTen, vaiTro, tenVaiTro;
-  final bool dangHoatDong;
-  final int soLanDo;
+  final String? email, anh;
+  final bool dangHoatDong, coMatKhau;
+  final int soLanDo, soVuon;
 
   NguoiDung({
     required this.id,
@@ -24,19 +25,53 @@ class NguoiDung {
     required this.vaiTro,
     required this.tenVaiTro,
     required this.dangHoatDong,
+    this.email,
+    this.anh,
+    this.coMatKhau = true,
     this.soLanDo = 0,
+    this.soVuon = 0,
   });
 
   bool get laQuanLy => vaiTro == 'quan_ly';
+
+  /// Tài khoản Google: không có mật khẩu riêng trên máy chủ.
+  bool get laGoogle => !coMatKhau;
 
   factory NguoiDung.tuJson(Map<String, dynamic> j) => NguoiDung(
         id: _soNguyen(j['id']),
         tenDangNhap: j['ten_dang_nhap'] ?? '',
         hoTen: j['ho_ten'] ?? '',
-        vaiTro: j['vai_tro'] ?? 'nhan_vien',
+        vaiTro: j['vai_tro'] ?? 'nguoi_dung',
         tenVaiTro: j['ten_vai_tro'] ?? '',
         dangHoatDong: _soNguyen(j['dang_hoat_dong']) == 1,
+        email: j['email'],
+        anh: j['anh'],
+        coMatKhau: j['co_mat_khau'] != false,
         soLanDo: _soNguyen(j['so_lan_do']),
+        soVuon: _soNguyen(j['so_vuon']),
+      );
+}
+
+/// Một vườn của người dùng. Mỗi vườn có nhiều khu vực.
+class Vuon {
+  final int id;
+  final String ten, diaChi, ghiChu;
+  final int soKhuVuc;
+
+  Vuon({
+    required this.id,
+    required this.ten,
+    this.diaChi = '',
+    this.ghiChu = '',
+    this.soKhuVuc = 0,
+  });
+
+  factory Vuon.tuJson(Map<String, dynamic> j) => Vuon(
+        id: _soNguyen(j['id']),
+        ten: j['ten'] ?? '',
+        diaChi: j['dia_chi'] ?? '',
+        ghiChu: j['ghi_chu'] ?? '',
+        soKhuVuc: _soNguyen(j['so_khu_vuc']),
       );
 }
 
@@ -66,7 +101,8 @@ class LoaiRau {
 
 class KhuVuc {
   final int id;
-  final String ten, loaiRau, tenLoaiRau, ghiChu;
+  final int? vuonId;
+  final String ten, tenVuon, loaiRau, tenLoaiRau, ghiChu;
   final double matDoMin, matDoMax;
   final double? dienTich;
   final DateTime? ngayTrong;
@@ -86,6 +122,8 @@ class KhuVuc {
     required this.tenLoaiRau,
     required this.matDoMin,
     required this.matDoMax,
+    this.vuonId,
+    this.tenVuon = '',
     this.ghiChu = '',
     this.dienTich,
     this.ngayTrong,
@@ -100,6 +138,8 @@ class KhuVuc {
 
   factory KhuVuc.tuJson(Map<String, dynamic> j) => KhuVuc(
         id: _soNguyen(j['id']),
+        vuonId: (j['vuon_id'] as num?)?.toInt(),
+        tenVuon: j['ten_vuon'] ?? '',
         ten: j['ten'] ?? '',
         loaiRau: j['loai_rau'] ?? '',
         tenLoaiRau: j['ten_loai_rau'] ?? '',
@@ -117,6 +157,14 @@ class KhuVuc {
         anhDaiDien: j['anh_dai_dien'],
       );
 
+  /// "Vườn nhà · Khu A"
+  String get tenDayDu => tenVuon.isEmpty ? ten : '$tenVuon · $ten';
+
+  /// Có chứa chữ cần tìm (tên khu vực, tên vườn, loại cây), không phân
+  /// biệt hoa thường và dấu.
+  bool khop(String tim) =>
+      boDau('$ten $tenVuon $tenLoaiRau $ghiChu').contains(boDau(tim));
+
   /// Số ngày từ lúc trồng đến hôm nay, null nếu chưa nhập ngày trồng.
   int? get soNgaySauTrong => ngayTrong == null
       ? null
@@ -127,8 +175,8 @@ class KhuVuc {
 class LanDo {
   final int id;
   final DateTime thoiDiem;
-  final int? khuVucId, nguoiDoId;
-  final String? tenKhuVuc, nguoiDo, tenLoaiRau;
+  final int? khuVucId, nguoiDoId, vuonId;
+  final String? tenKhuVuc, tenVuon, nguoiDo, tenLoaiRau;
   final String nguon, trangThai, thongBao, ghiChu;
   final int soCay;
   final double? dienTich, matDo, doChePhu;
@@ -147,6 +195,8 @@ class LanDo {
     this.ghiChu = '',
     this.khuVucId,
     this.nguoiDoId,
+    this.vuonId,
+    this.tenVuon,
     this.tenKhuVuc,
     this.nguoiDo,
     this.tenLoaiRau,
@@ -186,11 +236,18 @@ class LanDo {
   String get tenHienThiKhuVuc =>
       (tenKhuVuc == null || tenKhuVuc!.isEmpty) ? 'Không thuộc khu vực' : tenKhuVuc!;
 
+  /// "Vườn nhà · Khu A", lần đo không có khu vực thì ghi rõ.
+  String get viTri => (tenKhuVuc == null || tenKhuVuc!.isEmpty)
+      ? 'Không thuộc khu vực'
+      : ((tenVuon ?? '').isEmpty ? tenKhuVuc! : '$tenVuon · $tenKhuVuc');
+
   factory LanDo.tuJson(Map<String, dynamic> j) => LanDo(
         id: _soNguyen(j['id']),
         thoiDiem: DateTime.tryParse(j['thoi_diem'] ?? '') ?? DateTime.now(),
         khuVucId: (j['khu_vuc_id'] as num?)?.toInt(),
         nguoiDoId: (j['nguoi_do_id'] as num?)?.toInt(),
+        vuonId: (j['vuon_id'] as num?)?.toInt(),
+        tenVuon: j['ten_vuon'],
         tenKhuVuc: j['ten_khu_vuc'],
         nguoiDo: j['nguoi_do'],
         tenLoaiRau: j['ten_loai_rau'],
@@ -237,8 +294,8 @@ class DiemDienBien {
 class CanhBao {
   final int id, lanDoId, soCay;
   final int? khuVucId;
-  final String loai, noiDung;
-  final String? tenKhuVuc;
+  final String loai, noiDung, ghiChu;
+  final String? tenKhuVuc, tenVuon;
   final bool daXem;
   final DateTime thoiDiem;
   final double? matDo;
@@ -252,9 +309,15 @@ class CanhBao {
     required this.thoiDiem,
     this.khuVucId,
     this.tenKhuVuc,
+    this.tenVuon,
+    this.ghiChu = '',
     this.matDo,
     this.soCay = 0,
   });
+
+  String? get viTri => tenKhuVuc == null
+      ? null
+      : ((tenVuon ?? '').isEmpty ? tenKhuVuc : '$tenVuon · $tenKhuVuc');
 
   factory CanhBao.tuJson(Map<String, dynamic> j) => CanhBao(
         id: _soNguyen(j['id']),
@@ -265,9 +328,24 @@ class CanhBao {
         thoiDiem: DateTime.tryParse(j['thoi_diem'] ?? '') ?? DateTime.now(),
         khuVucId: (j['khu_vuc_id'] as num?)?.toInt(),
         tenKhuVuc: j['ten_khu_vuc'],
+        tenVuon: j['ten_vuon'],
+        ghiChu: j['ghi_chu'] ?? '',
         matDo: _soThuc(j['mat_do']),
         soCay: _soNguyen(j['so_cay']),
       );
+}
+
+/// Bỏ dấu, viết thường để tìm kiếm: "Xà Lách" -> "xa lach".
+String boDau(String s) {
+  const co = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+  const khong = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+  final t = s.toLowerCase();
+  final b = StringBuffer();
+  for (final c in t.split('')) {
+    final i = co.indexOf(c);
+    b.write(i < 0 ? c : khong[i]);
+  }
+  return b.toString();
 }
 
 /// Lỗi máy chủ trả về, kèm lời nhắn tiếng Việt để hiện cho người dùng.
@@ -424,12 +502,24 @@ class ApiService {
 
   // --- tài khoản ---
 
-  static Future<NguoiDung> dangNhap(String ten, String matKhau) async {
-    final j = await _post('/dang-nhap',
-        {'ten_dang_nhap': ten.trim(), 'mat_khau': matKhau});
+  static Future<NguoiDung> dangNhap(String ten, String matKhau) async =>
+      _nhanPhien(await _post('/dang-nhap',
+          {'ten_dang_nhap': ten.trim(), 'mat_khau': matKhau}));
+
+  /// Gửi ID token Google lấy được trên điện thoại cho máy chủ kiểm tra.
+  static Future<NguoiDung> dangNhapGoogle(String idToken) async =>
+      _nhanPhien(await _post('/dang-nhap-google', {'id_token': idToken}));
+
+  static Future<NguoiDung> _nhanPhien(dynamic j) async {
     await _luuToken(j['token']);
     toi = NguoiDung.tuJson(Map<String, dynamic>.from(j['nguoi_dung']));
     return toi!;
+  }
+
+  /// Mã client Google do máy chủ giữ, rỗng nếu máy chủ chưa cài.
+  static Future<String> layMaGoogle() async {
+    final j = await _get('/cau-hinh');
+    return (j is Map ? j['google_client_id'] : null) ?? '';
   }
 
   /// Kiểm tra mã đăng nhập đã lưu còn dùng được không.
@@ -512,8 +602,29 @@ class ApiService {
 
   // --- khu vực ---
 
-  static Future<List<KhuVuc>> layKhuVuc() async =>
-      _ds(await _get('/khu-vuc')).map(KhuVuc.tuJson).toList();
+  static Future<List<KhuVuc>> layKhuVuc({int? vuonId}) async =>
+      _ds(await _get('/khu-vuc', vuonId == null ? null : {'vuon_id': '$vuonId'}))
+          .map(KhuVuc.tuJson)
+          .toList();
+
+  // --- vườn ---
+
+  static Future<List<Vuon>> layVuon() async =>
+      _ds(await _get('/vuon')).map(Vuon.tuJson).toList();
+
+  /// Thêm mới nếu [id] là null.
+  static Future<Vuon> luuVuon(
+      {int? id, required String ten, String diaChi = '', String ghiChu = ''}) async {
+    final than = {'ten': ten.trim(), 'dia_chi': diaChi.trim(), 'ghi_chu': ghiChu.trim()};
+    final j = id == null ? await _post('/vuon', than) : await _put('/vuon/$id', than);
+    return Vuon.tuJson(Map<String, dynamic>.from(j));
+  }
+
+  static Future<void> xoaVuon(int id) => _delete('/vuon/$id');
+
+  /// Thông tin mô hình AI: bộ dữ liệu, loại cây, kết quả đánh giá, giấy phép.
+  static Future<Map<String, dynamic>> layMoHinh() async =>
+      Map<String, dynamic>.from(await _get('/mo-hinh'));
 
   static Future<KhuVuc> layMotKhuVuc(int id) async =>
       KhuVuc.tuJson(Map<String, dynamic>.from(await _get('/khu-vuc/$id')));
@@ -521,6 +632,7 @@ class ApiService {
   /// Thêm mới nếu [id] là null. Trả về khu vực sau khi lưu.
   static Future<KhuVuc> luuKhuVuc(
       {int? id,
+      int? vuonId,
       required String ten,
       required String loaiRau,
       double? dienTich,
@@ -529,6 +641,7 @@ class ApiService {
     final than = {
       'ten': ten.trim(),
       'loai_rau': loaiRau,
+      'vuon_id': vuonId,
       'dien_tich': dienTich,
       'ngay_trong': ngayTrong == null
           ? null
@@ -644,9 +757,14 @@ class ApiService {
 
   static Future<void> xoaLanDo(int id) => _delete('/lan-do/$id');
 
-  /// Người đang đăng nhập có được xoá lần đo này không.
-  static bool duocXoa(LanDo l) =>
-      laQuanLy || (toi != null && l.nguoiDoId == toi!.id);
+  /// Đổi khu vực và ghi chú vị trí đo (ví dụ "Luống 1 - giữa").
+  static Future<LanDo> suaLanDo(int id,
+          {required int? khuVucId, required String ghiChu}) async =>
+      LanDo.tuJson(Map<String, dynamic>.from(await _put(
+          '/lan-do/$id', {'khu_vuc_id': khuVucId, 'ghi_chu': ghiChu.trim()})));
+
+  /// Lần đo nào app cũng chỉ thấy của chính mình nên đều xoá được.
+  static bool duocXoa(LanDo l) => true;
 
   static Future<Map<String, dynamic>> layThongKe() async =>
       Map<String, dynamic>.from(await _get('/thong-ke'));

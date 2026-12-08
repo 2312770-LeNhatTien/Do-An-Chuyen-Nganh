@@ -1,5 +1,9 @@
 """
-Danh muc: loai cay (kem nguong mat do) va khu vuc trong trot.
+Danh muc: loai cay (kem nguong mat do), vuon va khu vuc trong trot.
+
+Loai cay dung chung cho moi nguoi (gan voi cac lop mo hinh nhan ra), chi
+quan ly sua. Vuon va khu vuc la cua rieng tung nguoi: ai dang nhap cung la
+chu vuon cua minh, chi thay va sua vuon cua minh.
 
 Nguong mat do truoc day nam cung trong config.py, muon doi phai sua code
 va khoi dong lai may chu. Nay luu trong co so du lieu, tai khoan quan ly
@@ -84,18 +88,78 @@ def xoa_loai_rau(ma: str, _=Depends(can_quan_ly)):
 
 
 # ---------------------------------------------------------------------------
+# VUON
+# ---------------------------------------------------------------------------
+
+class Vuon(BaseModel):
+    ten: str
+    dia_chi: str = ""
+    ghi_chu: str = ""
+
+
+def _kiem_tra_vuon(body: Vuon):
+    if not body.ten.strip():
+        raise HTTPException(400, "Chưa nhập tên vườn")
+    if len(body.ten.strip()) > 60:
+        raise HTTPException(400, "Tên vườn dài quá 60 ký tự")
+
+
+def _vuon_cua_toi(vuon_id, nd):
+    v = db.lay_vuon(vuon_id, nd["id"])
+    if v is None:
+        raise HTTPException(404, "Không tìm thấy vườn")
+    return v
+
+
+@router.get("/vuon")
+def danh_sach_vuon(nd=Depends(nguoi_dung_hien_tai)):
+    return db.danh_sach_vuon(nd["id"])
+
+
+@router.post("/vuon")
+def them_vuon(body: Vuon, nd=Depends(nguoi_dung_hien_tai)):
+    _kiem_tra_vuon(body)
+    try:
+        moi = db.them_vuon(nd["id"], body.ten, body.dia_chi.strip(),
+                           body.ghi_chu.strip())
+    except sqlite3.IntegrityError:
+        raise HTTPException(400, f"Bạn đã có vườn tên '{body.ten.strip()}'")
+    return db.lay_vuon(moi, nd["id"])
+
+
+@router.put("/vuon/{vuon_id}")
+def sua_vuon(vuon_id: int, body: Vuon, nd=Depends(nguoi_dung_hien_tai)):
+    _vuon_cua_toi(vuon_id, nd)
+    _kiem_tra_vuon(body)
+    try:
+        db.sua_vuon(vuon_id, body.ten, body.dia_chi.strip(), body.ghi_chu.strip())
+    except sqlite3.IntegrityError:
+        raise HTTPException(400, f"Bạn đã có vườn tên '{body.ten.strip()}'")
+    return db.lay_vuon(vuon_id, nd["id"])
+
+
+@router.delete("/vuon/{vuon_id}")
+def xoa_vuon(vuon_id: int, nd=Depends(nguoi_dung_hien_tai)):
+    """Xoá vườn cùng mọi khu vực, lần đo, ảnh và video bên trong."""
+    _vuon_cua_toi(vuon_id, nd)
+    luu_tep.xoa_tep(db.xoa_vuon(vuon_id))
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
 # KHU VUC
 # ---------------------------------------------------------------------------
 
 class KhuVuc(BaseModel):
     ten: str
     loai_rau: str
+    vuon_id: int | None = None        # khong gui thi dua vao vuon dau tien
     dien_tich: float | None = None
     ngay_trong: str | None = None     # YYYY-MM-DD
     ghi_chu: str = ""
 
 
-def _kiem_tra_khu_vuc(body: KhuVuc):
+def _kiem_tra_khu_vuc(body: KhuVuc, nd):
     if not body.ten.strip():
         raise HTTPException(400, "Chưa nhập tên khu vực")
     if len(body.ten.strip()) > 50:
@@ -111,55 +175,71 @@ def _kiem_tra_khu_vuc(body: KhuVuc):
             raise HTTPException(400, "Ngày trồng không hợp lệ")
         if ngay > date.today():
             raise HTTPException(400, "Ngày trồng không được sau hôm nay")
+    if body.vuon_id is None:
+        ds = db.danh_sach_vuon(nd["id"])
+        if not ds:
+            raise HTTPException(400, "Hãy tạo vườn trước rồi mới thêm khu vực")
+        return ds[0]["id"]
+    if db.lay_vuon(body.vuon_id, nd["id"]) is None:
+        raise HTTPException(400, "Vườn không tồn tại")
+    return body.vuon_id
 
 
-@router.get("/khu-vuc")
-def danh_sach_khu_vuc(_=Depends(nguoi_dung_hien_tai)):
-    return db.danh_sach_khu_vuc()
-
-
-@router.get("/khu-vuc/{khu_vuc_id}")
-def chi_tiet_khu_vuc(khu_vuc_id: int, _=Depends(nguoi_dung_hien_tai)):
-    kv = db.lay_khu_vuc(khu_vuc_id)
+def khu_vuc_cua_toi(khu_vuc_id, nd):
+    kv = db.lay_khu_vuc(khu_vuc_id, nd["id"])
     if kv is None:
         raise HTTPException(404, "Không tìm thấy khu vực")
     return kv
 
 
+@router.get("/khu-vuc")
+def danh_sach_khu_vuc(vuon_id: int | None = None,
+                      nd=Depends(nguoi_dung_hien_tai)):
+    return db.danh_sach_khu_vuc(nd["id"], vuon_id)
+
+
+@router.get("/khu-vuc/{khu_vuc_id}")
+def chi_tiet_khu_vuc(khu_vuc_id: int, nd=Depends(nguoi_dung_hien_tai)):
+    return khu_vuc_cua_toi(khu_vuc_id, nd)
+
+
 @router.get("/khu-vuc/{khu_vuc_id}/dien-bien")
-def dien_bien(khu_vuc_id: int, _=Depends(nguoi_dung_hien_tai)):
+def dien_bien(khu_vuc_id: int, nd=Depends(nguoi_dung_hien_tai)):
     """Chuỗi số liệu theo thời gian của một khu vực, để vẽ biểu đồ."""
+    khu_vuc_cua_toi(khu_vuc_id, nd)
     return db.dien_bien_khu_vuc(khu_vuc_id)
 
 
 @router.post("/khu-vuc")
-def them_khu_vuc(body: KhuVuc, _=Depends(can_quan_ly)):
-    _kiem_tra_khu_vuc(body)
+def them_khu_vuc(body: KhuVuc, nd=Depends(nguoi_dung_hien_tai)):
+    vuon_id = _kiem_tra_khu_vuc(body, nd)
     try:
-        moi = db.them_khu_vuc(body.ten, body.loai_rau, body.dien_tich,
-                              body.ngay_trong or None, body.ghi_chu.strip())
+        moi = db.them_khu_vuc(nd["id"], vuon_id, body.ten, body.loai_rau,
+                              body.dien_tich, body.ngay_trong or None,
+                              body.ghi_chu.strip())
     except sqlite3.IntegrityError:
-        raise HTTPException(400, f"Đã có khu vực tên '{body.ten.strip()}'")
+        raise HTTPException(400, f"Vườn này đã có khu vực tên '{body.ten.strip()}'")
     return db.lay_khu_vuc(moi)
 
 
 @router.put("/khu-vuc/{khu_vuc_id}")
-def sua_khu_vuc(khu_vuc_id: int, body: KhuVuc, _=Depends(can_quan_ly)):
-    if db.lay_khu_vuc(khu_vuc_id) is None:
-        raise HTTPException(404, "Không tìm thấy khu vực")
-    _kiem_tra_khu_vuc(body)
+def sua_khu_vuc(khu_vuc_id: int, body: KhuVuc, nd=Depends(nguoi_dung_hien_tai)):
+    kv = khu_vuc_cua_toi(khu_vuc_id, nd)
+    if body.vuon_id is None:
+        body.vuon_id = kv["vuon_id"]
+    vuon_id = _kiem_tra_khu_vuc(body, nd)
     try:
-        db.sua_khu_vuc(khu_vuc_id, body.ten, body.loai_rau, body.dien_tich,
-                       body.ngay_trong or None, body.ghi_chu.strip())
+        db.sua_khu_vuc(khu_vuc_id, vuon_id, body.ten, body.loai_rau,
+                       body.dien_tich, body.ngay_trong or None,
+                       body.ghi_chu.strip())
     except sqlite3.IntegrityError:
-        raise HTTPException(400, f"Đã có khu vực tên '{body.ten.strip()}'")
+        raise HTTPException(400, f"Vườn này đã có khu vực tên '{body.ten.strip()}'")
     return db.lay_khu_vuc(khu_vuc_id)
 
 
 @router.delete("/khu-vuc/{khu_vuc_id}")
-def xoa_khu_vuc(khu_vuc_id: int, _=Depends(can_quan_ly)):
+def xoa_khu_vuc(khu_vuc_id: int, nd=Depends(nguoi_dung_hien_tai)):
     """Xoá khu vực cùng toàn bộ lần đo, ảnh và video của nó."""
-    if db.lay_khu_vuc(khu_vuc_id) is None:
-        raise HTTPException(404, "Không tìm thấy khu vực")
+    khu_vuc_cua_toi(khu_vuc_id, nd)
     luu_tep.xoa_tep(db.xoa_khu_vuc(khu_vuc_id))
     return {"ok": True}

@@ -118,20 +118,23 @@ class ManHinhHuongDan extends StatelessWidget {
             'để xem số cây, mật độ, độ phủ so với lần đo trước và biểu '
             'đồ mật độ theo ngày sau trồng. Dải xanh trên biểu đồ là vùng '
             'phù hợp; điểm nằm ngoài dải được đánh dấu.\n\n'
-            'Bấm biểu tượng chia sẻ góc trên để xuất báo cáo PDF, bảng '
+            'Bấm nút "Xuất báo cáo" góc trên để tạo báo cáo PDF, bảng '
             'CSV hoặc file ZIP ảnh, rồi gửi qua Zalo, Gmail hay lưu vào máy.',
           ),
 
           const SizedBox(height: 30),
           _tieuDe('Tài khoản'),
           const SizedBox(height: 12),
+          _y(Icons.login_rounded, 'Đăng nhập bằng Google',
+              'Tài khoản Google nào cũng đăng nhập được. Mỗi người là chủ '
+              'vườn của mình, chỉ thấy vườn, khu vực và lần đo của mình.'),
+          _y(Icons.yard_rounded, 'Vườn và khu vực',
+              'Tạo vườn, chia vườn thành các khu vực trong Cài đặt → Vườn và '
+              'khu vực. Vị trí cụ thể trong khu vực (vd Luống 1 - giữa) ghi '
+              'vào ghi chú của lần đo.'),
           _y(Icons.admin_panel_settings_rounded, 'Quản lý',
-              'Tạo tài khoản cho người khác, thêm khu vực, chỉnh loại cây '
-              'và khoảng mật độ hợp lý, xoá được mọi lần đo.'),
-          _y(Icons.person_outline_rounded, 'Nhân viên',
-              'Đo và xem số liệu. Chỉ xoá được lần đo của chính mình.'),
-          _y(Icons.lock_reset_rounded, 'Quên mật khẩu',
-              'Nhờ quản lý đặt lại mật khẩu trong phần Người dùng.'),
+              'Có thêm phần xem người dùng, khoá tài khoản, chỉnh loại cây và '
+              'khoảng mật độ hợp lý.'),
 
           const SizedBox(height: 30),
           _tieuDe('Khi máy báo không kết nối được'),

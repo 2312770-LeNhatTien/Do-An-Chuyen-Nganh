@@ -34,7 +34,7 @@ class DongLanDo extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = l.thoiDiem;
     final tieuDe = hienKhuVuc
-        ? '${l.tenHienThiKhuVuc} · ${l.tenNguonNgan}'
+        ? '${l.viTri} · ${l.tenNguonNgan}'
         : l.tenNguon;
     final soLieu = <String>[
       '${l.soCay} cây',
@@ -44,7 +44,9 @@ class DongLanDo extends StatelessWidget {
     final gio = <String>[
       if (hienNgay) '${haiSo(t.day)}/${haiSo(t.month)}',
       '${haiSo(t.hour)}:${haiSo(t.minute)}',
-      if (l.nguoiDo != null && l.nguoiDo!.isNotEmpty) l.nguoiDo!,
+      // ghi chú vị trí đo (vd "Luống 1 - giữa") có ích hơn tên người đo,
+      // vì ai cũng chỉ thấy lần đo của mình
+      if (l.ghiChu.isNotEmpty) l.ghiChu,
     ].join(' · ');
 
     return Padding(

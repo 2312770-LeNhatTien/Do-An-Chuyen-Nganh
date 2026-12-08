@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
 import '../widgets/xem_video.dart';
 
@@ -24,6 +25,97 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
   bool _xemBanDo = false;
   int _khungDangXem = 0;
 
+  /// Bản đang hiện, đổi khi sửa khu vực / ghi chú.
+  late LanDo _kq = widget.lanDo;
+
+  /// Sửa khu vực (lỡ chọn nhầm) và ghi chú vị trí đo trong khu vực,
+  /// ví dụ "Luống 1 - giữa", vì một khu vực có nhiều chỗ đo.
+  Future<void> _sua() async {
+    List<KhuVuc> ds;
+    try {
+      ds = await ApiService.layKhuVuc();
+    } catch (e) {
+      if (mounted) baoLoi(context, e);
+      return;
+    }
+    if (!mounted) return;
+    KhuVuc? kv = ds.where((k) => k.id == _kq.khuVucId).firstOrNull;
+    final oGhiChu = TextEditingController(text: _kq.ghiChu);
+    final luu = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Mau.nen,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (c) => StatefulBuilder(
+        builder: (c, datLai) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 18, 20, 20 + MediaQuery.of(c).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Sửa lần đo', style: Chu.tieuDeLon),
+              const SizedBox(height: 14),
+              TheMem(
+                bo: Bo.vua,
+                padding: const EdgeInsets.all(12),
+                onTap: () async {
+                  final chon = await chonKhuVuc(c,
+                      ds: ds,
+                      dangChon: kv?.id,
+                      tieuDe: 'Chuyển sang khu vực',
+                      nhanKhong: 'Không thuộc khu vực',
+                      iconKhong: Icons.science_rounded,
+                      dangChonKhong: kv == null);
+                  if (chon != null) datLai(() => kv = chon.khuVuc);
+                },
+                child: Row(children: [
+                  const Icon(Icons.grass_rounded, color: Mau.laGia),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Khu vực', style: Chu.phu),
+                        Text(kv?.tenDayDu ?? 'Không thuộc khu vực',
+                            style: Chu.nhan),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.unfold_more_rounded, color: Mau.laGia),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: oGhiChu,
+                maxLength: 200,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: oNhap('Ghi chú vị trí đo',
+                    goiY: 'Ví dụ: Luống 1 - giữa',
+                    icon: Icons.edit_note_rounded),
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('Lưu')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (luu != true || !mounted) return;
+    try {
+      final moi = await ApiService.suaLanDo(_kq.id,
+          khuVucId: kv?.id, ghiChu: oGhiChu.text);
+      if (!mounted) return;
+      setState(() => _kq = moi);
+      baoXong(context, 'Đã lưu');
+    } catch (e) {
+      if (mounted) baoLoi(context, e);
+    }
+  }
+
   Future<void> _xoa() async {
     final dongY = await xacNhan(context,
         tieuDe: 'Xoá lần đo này?',
@@ -32,7 +124,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
         nguyHiem: true);
     if (!dongY || !mounted) return;
     try {
-      await ApiService.xoaLanDo(widget.lanDo.id);
+      await ApiService.xoaLanDo(_kq.id);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) baoLoi(context, e);
@@ -41,7 +133,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
 
   @override
   Widget build(BuildContext context) {
-    final kq = widget.lanDo;
+    final kq = _kq;
     final mau = Mau.theoTrangThai(kq.trangThai);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -107,7 +199,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                   children: [
                     Flexible(
                       child: Text(
-                        kq.tenHienThiKhuVuc,
+                        kq.viTri,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -134,6 +226,12 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                onPressed: _sua,
+                tooltip: 'Sửa khu vực, ghi chú',
+                icon: const Icon(Icons.edit_outlined,
+                    color: Colors.white, size: 25),
               ),
               if (ApiService.duocXoa(kq))
                 IconButton(
@@ -271,6 +369,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                 '${kq.doChePhu!.toStringAsFixed(0)}%',
                 'Phần trăm mặt đất được lá phủ, tính từ vùng mô hình '
                     'khoanh. Tăng dần khi cây lớn.'),
+          if (kq.ghiChu.isNotEmpty) _dong('Ghi chú', kq.ghiChu),
           _dong('Cách đo', kq.tenNguon),
           if (kq.tenLoaiRau != null) _dong('Loại cây', kq.tenLoaiRau!),
           if (kq.dienTich != null)
@@ -289,9 +388,13 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(nhan, style: Chu.than)),
-                Text(gt, style: Chu.nhan),
+                Text(nhan, style: Chu.than),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(gt,
+                        style: Chu.nhan, textAlign: TextAlign.right)),
               ],
             ),
             if (giaiThich != null)
@@ -319,7 +422,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
       if (_xemBanDo)
         _giaiThichBanDo(kq)
       else
-        Text(
+        const Text(
           'Mỗi cây được viền đỏ, số trên cây là thứ tự đếm (đọc từ trên '
           'xuống, trái sang phải). Chạm hai ngón để phóng to.',
           style: Chu.phu,
@@ -404,13 +507,10 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
         children: [
           Text(nhanXet, style: Chu.than),
           const SizedBox(height: 12),
-          _oMau(const Color(0xFFFFD700),
-              'Thưa — dưới ${soGon(kq.nguongMin)} cây/m²', thua),
-          _oMau(const Color(0xFF3CBE3C),
-              'Vừa — ${soGon(kq.nguongMin)} đến ${soGon(kq.nguongMax)} cây/m²',
-              dat),
-          _oMau(const Color(0xFFE63232),
-              'Dày — trên ${soGon(kq.nguongMax)} cây/m²', day),
+          // cùng màu với bản đồ máy chủ vẽ (ve_ket_qua.py)
+          _oMau(const Color(0xFFFACD46), 'Vàng · Thưa', thua),
+          _oMau(const Color(0xFF6ECD6E), 'Xanh · Vừa', dat),
+          _oMau(const Color(0xFFEB6464), 'Đỏ · Dày', day),
           const SizedBox(height: 8),
           const Text(
             'Mật độ được ước tính tại từng chỗ dựa trên khoảng cách giữa các '

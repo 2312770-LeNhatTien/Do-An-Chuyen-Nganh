@@ -13,7 +13,8 @@ Tai lieu API tu sinh:
 CAU TRUC
     main.py        khoi dong, cac API do (anh, video, dem truc tiep)
     tai_khoan.py   dang nhap, phan quyen, quan ly nguoi dung
-    danh_muc.py    loai cay (nguong mat do), khu vuc
+    danh_muc.py    loai cay (nguong mat do), vuon, khu vuc
+    mo_hinh.py     thong tin mo hinh AI cho trang Cai dat
     thong_ke.py    lich su, thong ke, canh bao, bao cao
     dem_cay.py     nhan dien, lay tam, tracking video
     truc_tiep.py   dem truc tiep tu camera
@@ -41,6 +42,7 @@ import db
 import dem_cay
 import luu_tep
 import mat_do as md
+import mo_hinh
 import tai_khoan
 import thong_ke
 import truc_tiep
@@ -64,6 +66,7 @@ app.add_middleware(
 app.include_router(tai_khoan.router)
 app.include_router(danh_muc.router)
 app.include_router(thong_ke.router)
+app.include_router(mo_hinh.router)
 
 # Hai doi tuong mo hinh rieng cho anh va video.
 #
@@ -91,6 +94,7 @@ def khoi_dong():
         )
     model_anh = dem_cay.nap_mo_hinh()
     model_video = dem_cay.nap_mo_hinh()
+    mo_hinh.thiet_bi = dem_cay.ten_mo_hinh(model_anh)
     vua_tao = db.khoi_tao(tai_khoan.bam_mat_khau)
     print(f"Đã nạp mô hình: {dem_cay.ten_mo_hinh(model_anh)}")
     print(f"Cơ sở dữ liệu: {db.DUONG_DAN_DB}")
@@ -185,7 +189,7 @@ def _tinh_dien_tich(che_do, chieu_cao_cm, dien_tich_nhap):
     return None
 
 
-def _khu_vuc_va_loai_rau(khu_vuc_id):
+def _khu_vuc_va_loai_rau(khu_vuc_id, chu_id):
     """
     Lan do thuoc khu vuc nao thi lay loai cay (va nguong) cua khu vuc do.
     Khong chon khu vuc thi dung loai cay dau tien trong danh sach.
@@ -196,7 +200,7 @@ def _khu_vuc_va_loai_rau(khu_vuc_id):
             kv_id = int(khu_vuc_id)
         except (TypeError, ValueError):
             raise HTTPException(400, "Mã khu vực không hợp lệ")
-        kv = db.lay_khu_vuc(kv_id)
+        kv = db.lay_khu_vuc(kv_id, chu_id)
         if kv is None:
             raise HTTPException(400, "Khu vực không còn tồn tại")
         return kv_id, db.lay_loai_rau(kv["loai_rau"])
@@ -263,6 +267,13 @@ def trang_chu():
     }
 
 
+@app.get("/cau-hinh")
+def cau_hinh():
+    """Thông tin app cần trước khi đăng nhập (mã client Google)."""
+    return {"google_client_id": config.GOOGLE_CLIENT_ID,
+            "co_google": bool(config.GOOGLE_CLIENT_ID)}
+
+
 # ---------------------------------------------------------------------------
 # DEM TREN ANH
 # ---------------------------------------------------------------------------
@@ -283,7 +294,7 @@ async def dem_anh(
         raise HTTPException(503, "Mô hình chưa sẵn sàng")
     kiem_tra_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
     conf = kiem_tra_tin_cay(nguong_tin_cay)
-    kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id)
+    kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id, nd["id"])
     anh_bgr = _thu_nho_anh(_doc_anh(await _doc_tep(anh, config.ANH_TOI_DA_MB, "image")))
     dt = _tinh_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
 
@@ -417,7 +428,7 @@ async def dem_video(
     kiem_tra_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
     kiem_tra_min_frame(min_frame)
     conf = kiem_tra_tin_cay(nguong_tin_cay)
-    kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id)
+    kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id, nd["id"])
 
     ma = uuid.uuid4().hex[:12]
     tam = config.THU_MUC_VIDEO_RA / f"goc_{ma}.mp4"
@@ -540,7 +551,8 @@ async def dem_truc_tiep(ws: WebSocket):
                 # phat hien sai thi mat trang ca lan quet.
                 try:
                     cai_dat = _doc_cai_dat_quet(lenh)
-                    kv_id, loai_rau = _khu_vuc_va_loai_rau(lenh.get("khu_vuc_id"))
+                    kv_id, loai_rau = _khu_vuc_va_loai_rau(lenh.get("khu_vuc_id"),
+                                                           nd["id"])
                 except HTTPException as e:
                     await ws.send_json({"loai": "loi", "noi_dung": e.detail})
                     break

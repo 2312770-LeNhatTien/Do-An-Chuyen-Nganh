@@ -6,9 +6,10 @@ import '../widgets/chung.dart';
 
 /// Quản lý tài khoản người dùng (chỉ tài khoản quản lý).
 ///
+/// Ai đăng nhập bằng Google cũng có tài khoản, là chủ vườn của mình.
 /// Hai vai trò:
-///   Quản lý   — quản lý người dùng, loại cây, khu vực; xoá mọi lần đo
-///   Nhân viên — đo và xem số liệu; chỉ xoá được lần đo của mình
+///   Quản lý    — thêm phần quản lý người dùng, loại cây và ngưỡng mật độ
+///   Người dùng — dùng app bình thường với vườn của mình
 class ManHinhQuanLyNguoiDung extends StatefulWidget {
   const ManHinhQuanLyNguoiDung({super.key});
   @override
@@ -81,6 +82,8 @@ class _ManHinhQuanLyNguoiDungState extends State<ManHinhQuanLyNguoiDung> {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: nd.laQuanLy ? Mau.laGia : Mau.nenSau,
+                foregroundImage:
+                    (nd.anh ?? '').isEmpty ? null : NetworkImage(nd.anh!),
                 child: Text(
                   nd.hoTen.isEmpty ? '?' : nd.hoTen.trim().split(' ').last[0],
                   style: TextStyle(
@@ -97,7 +100,12 @@ class _ManHinhQuanLyNguoiDungState extends State<ManHinhQuanLyNguoiDung> {
                   children: [
                     Text('${nd.hoTen}${laToi ? ' (bạn)' : ''}',
                         style: Chu.nhan),
-                    Text('@${nd.tenDangNhap} · ${nd.soLanDo} lần đo',
+                    Text(
+                        '${nd.laGoogle ? 'Google · ' : ''}${nd.email ?? '@${nd.tenDangNhap}'}',
+                        style: Chu.phu,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    Text('${nd.soVuon} vườn · ${nd.soLanDo} lần đo',
                         style: Chu.phu),
                   ],
                 ),
@@ -129,7 +137,7 @@ class _ManHinhSuaNguoiDungState extends State<_ManHinhSuaNguoiDung> {
   final _oTen = TextEditingController();
   final _oHoTen = TextEditingController();
   final _oMatKhau = TextEditingController();
-  String _vaiTro = 'nhan_vien';
+  String _vaiTro = 'nguoi_dung';
   bool _hoatDong = true;
   bool _dangLuu = false;
 
@@ -268,8 +276,8 @@ class _ManHinhSuaNguoiDungState extends State<_ManHinhSuaNguoiDung> {
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(
-                  value: 'nhan_vien',
-                  label: Text('Nhân viên'),
+                  value: 'nguoi_dung',
+                  label: Text('Người dùng'),
                   icon: Icon(Icons.person_outline_rounded)),
               ButtonSegment(
                   value: 'quan_ly',

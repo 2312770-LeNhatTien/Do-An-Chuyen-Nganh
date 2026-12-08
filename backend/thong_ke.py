@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
 
 import bao_cao
 import db
@@ -27,26 +28,46 @@ TEN_NGUON = {"anh": "Ảnh", "video": "Video", "truc_tiep": "Đếm trực tiế
 @router.get("/lan-do")
 def lich_su(khu_vuc_id: int | None = None, gioi_han: int = 100,
             tu_ngay: str | None = None, den_ngay: str | None = None,
-            nguon: str | None = None, _=Depends(nguoi_dung_hien_tai)):
-    return db.lay_lich_su(khu_vuc_id, gioi_han, tu_ngay, den_ngay, nguon)
+            nguon: str | None = None, vuon_id: int | None = None,
+            nd=Depends(nguoi_dung_hien_tai)):
+    return db.lay_lich_su(nd["id"], khu_vuc_id, gioi_han, tu_ngay, den_ngay,
+                          nguon, vuon_id)
 
 
-@router.get("/lan-do/{lan_do_id}")
-def chi_tiet_lan_do(lan_do_id: int, _=Depends(nguoi_dung_hien_tai)):
-    ld = db.lay_lan_do(lan_do_id)
+def _lan_do_cua_toi(lan_do_id, nd):
+    ld = db.lay_lan_do(lan_do_id, nd["id"])
     if ld is None:
         raise HTTPException(404, "Không tìm thấy lần đo")
     return ld
 
 
+@router.get("/lan-do/{lan_do_id}")
+def chi_tiet_lan_do(lan_do_id: int, nd=Depends(nguoi_dung_hien_tai)):
+    return _lan_do_cua_toi(lan_do_id, nd)
+
+
+class SuaLanDo(BaseModel):
+    khu_vuc_id: int | None = None
+    ghi_chu: str = ""
+
+
+@router.put("/lan-do/{lan_do_id}")
+def sua_lan_do(lan_do_id: int, body: SuaLanDo, nd=Depends(nguoi_dung_hien_tai)):
+    """Đổi khu vực (lỡ chọn nhầm) và ghi chú vị trí đo, vd "Luống 1 - giữa"."""
+    _lan_do_cua_toi(lan_do_id, nd)
+    if body.khu_vuc_id is not None and db.lay_khu_vuc(body.khu_vuc_id, nd["id"]) is None:
+        raise HTTPException(400, "Khu vực không tồn tại")
+    ghi_chu = body.ghi_chu.strip()
+    if len(ghi_chu) > 200:
+        raise HTTPException(400, "Ghi chú dài quá 200 ký tự")
+    db.sua_lan_do(lan_do_id, body.khu_vuc_id, ghi_chu)
+    return db.lay_lan_do(lan_do_id)
+
+
 @router.delete("/lan-do/{lan_do_id}")
 def xoa_lan_do(lan_do_id: int, nd=Depends(nguoi_dung_hien_tai)):
-    """Quản lý xoá được mọi lần đo, nhân viên chỉ xoá lần đo của mình."""
-    ld = db.lay_lan_do(lan_do_id)
-    if ld is None:
-        raise HTTPException(404, "Không tìm thấy lần đo")
-    if nd["vai_tro"] != "quan_ly" and ld["nguoi_do_id"] != nd["id"]:
-        raise HTTPException(403, "Bạn chỉ xoá được lần đo của chính mình")
+    """Chủ vườn xoá lần đo của mình."""
+    _lan_do_cua_toi(lan_do_id, nd)
     luu_tep.xoa_tep(db.xoa_lan_do(lan_do_id))
     return {"ok": True}
 
@@ -56,25 +77,25 @@ def xoa_lan_do(lan_do_id: int, nd=Depends(nguoi_dung_hien_tai)):
 # ---------------------------------------------------------------------------
 
 @router.get("/thong-ke")
-def thong_ke(_=Depends(nguoi_dung_hien_tai)):
-    return db.thong_ke_chung()
+def thong_ke(nd=Depends(nguoi_dung_hien_tai)):
+    return db.thong_ke_chung(nd["id"])
 
 
 @router.get("/canh-bao")
-def canh_bao(chi_chua_xem: bool = False, _=Depends(nguoi_dung_hien_tai)):
-    return (db.canh_bao_chua_xem() if chi_chua_xem
-            else db.tat_ca_canh_bao())
+def canh_bao(chi_chua_xem: bool = False, nd=Depends(nguoi_dung_hien_tai)):
+    return (db.canh_bao_chua_xem(nd["id"]) if chi_chua_xem
+            else db.tat_ca_canh_bao(nd["id"]))
 
 
 @router.post("/canh-bao/{canh_bao_id}/da-xem")
-def danh_dau_xem(canh_bao_id: int, _=Depends(nguoi_dung_hien_tai)):
-    db.danh_dau_da_xem(canh_bao_id)
+def danh_dau_xem(canh_bao_id: int, nd=Depends(nguoi_dung_hien_tai)):
+    db.danh_dau_da_xem(canh_bao_id, nd["id"])
     return {"ok": True}
 
 
 @router.post("/canh-bao/da-xem-het")
-def danh_dau_het(_=Depends(nguoi_dung_hien_tai)):
-    db.danh_dau_tat_ca_da_xem()
+def danh_dau_het(nd=Depends(nguoi_dung_hien_tai)):
+    db.danh_dau_tat_ca_da_xem(nd["id"])
     return {"ok": True}
 
 
@@ -84,12 +105,12 @@ def danh_dau_het(_=Depends(nguoi_dung_hien_tai)):
 
 @router.get("/bao-cao")
 def xuat_bao_cao(khu_vuc_id: int | None = None,
-                 _=Depends(nguoi_dung_hien_tai)):
+                 nd=Depends(nguoi_dung_hien_tai)):
     """
     Xuất lịch sử đo ra CSV, mở được bằng Excel.
     Mở trên trình duyệt thì thêm ?token=... vào địa chỉ (app tự ghép).
     """
-    ds = db.lay_lich_su(khu_vuc_id, gioi_han=100000)
+    ds = db.lay_lich_su(nd["id"], khu_vuc_id, gioi_han=100000)
 
     buf = io.StringIO()
     buf.write("﻿")          # BOM de Excel doc dung tieng Viet
@@ -123,7 +144,7 @@ def xuat_bao_cao(khu_vuc_id: int | None = None,
 def bao_cao_tom_tat(khu_vuc_id: int | None = None,
                     nd=Depends(nguoi_dung_hien_tai)):
     """Báo cáo dạng văn bản, hiển thị ngay trong ứng dụng."""
-    ds = db.lay_lich_su(khu_vuc_id, gioi_han=100000)
+    ds = db.lay_lich_su(nd["id"], khu_vuc_id, gioi_han=100000)
     if not ds:
         return {"noi_dung": "Chưa có lần đo nào."}
 
@@ -164,12 +185,13 @@ def bao_cao_tom_tat(khu_vuc_id: int | None = None,
 # XUAT BAO CAO (PDF / CSV / ZIP ANH)
 # ---------------------------------------------------------------------------
 
-def _du_lieu_bao_cao(khu_vuc_id, tu_ngay, den_ngay, noi_dung):
-    kv = db.lay_khu_vuc(khu_vuc_id) if khu_vuc_id else None
+def _du_lieu_bao_cao(chu_id, khu_vuc_id, tu_ngay, den_ngay, noi_dung):
+    kv = db.lay_khu_vuc(khu_vuc_id, chu_id) if khu_vuc_id else None
     if khu_vuc_id and kv is None:
         raise HTTPException(404, "Không tìm thấy khu vực")
     lr = db.lay_loai_rau(kv["loai_rau"]) if kv else None
-    ds = db.lay_lich_su(khu_vuc_id, 100000, tu_ngay or None, den_ngay or None)
+    ds = db.lay_lich_su(chu_id, khu_vuc_id, 100000, tu_ngay or None,
+                        den_ngay or None)
     nd = [x for x in (noi_dung or "").split(",") if x in bao_cao.NOI_DUNG]
     if tu_ngay and den_ngay:
         khoang = f"Từ {date.fromisoformat(tu_ngay):%d/%m/%Y} đến {date.fromisoformat(den_ngay):%d/%m/%Y}"
@@ -183,9 +205,10 @@ def _du_lieu_bao_cao(khu_vuc_id, tu_ngay, den_ngay, noi_dung):
 @router.get("/bao-cao/xem-truoc")
 def xem_truoc_bao_cao(khu_vuc_id: int | None = None, tu_ngay: str | None = None,
                       den_ngay: str | None = None, noi_dung: str = "",
-                      _=Depends(nguoi_dung_hien_tai)):
+                      ng=Depends(nguoi_dung_hien_tai)):
     """Số liệu để app hiện thẻ xem trước trước khi tạo báo cáo."""
-    kv, _lr, ds, nd, khoang = _du_lieu_bao_cao(khu_vuc_id, tu_ngay, den_ngay, noi_dung)
+    kv, _lr, ds, nd, khoang = _du_lieu_bao_cao(ng["id"], khu_vuc_id, tu_ngay,
+                                               den_ngay, noi_dung)
     tt = bao_cao.tom_tat(ds, kv)
     return {**tt, "khoang": khoang,
             "ten_khu_vuc": kv["ten"] if kv else "Toàn bộ khu vực",
@@ -204,8 +227,8 @@ def xuat_bao_cao_tep(dinh_dang: str = "pdf", khu_vuc_id: int | None = None,
                       tom_tat, bieu_do, anh, ban_do, bang
     """
     try:
-        kv, lr, ds, ds_nd, khoang = _du_lieu_bao_cao(khu_vuc_id, tu_ngay, den_ngay,
-                                                    noi_dung)
+        kv, lr, ds, ds_nd, khoang = _du_lieu_bao_cao(nd["id"], khu_vuc_id,
+                                                    tu_ngay, den_ngay, noi_dung)
     except ValueError:
         raise HTTPException(400, "Ngày không hợp lệ")
     # ten file chi dung chu khong dau: header HTTP khong chua duoc chu co dau

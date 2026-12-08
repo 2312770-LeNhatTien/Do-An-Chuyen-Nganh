@@ -6,12 +6,14 @@ import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../khung_chinh.dart';
 import '../theme.dart';
+import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
 import '../widgets/dong_lan_do.dart';
 import 'cai_dat.dart';
 import 'dem_truc_tiep.dart';
 import 'huong_dan.dart';
 import 'ket_qua.dart';
+import 'ket_qua_loat.dart';
 import 'sua_khu_vuc.dart';
 
 /// Trang chủ "Đếm cây": chọn khu vực rồi chọn cách đếm — quét trực
@@ -30,6 +32,9 @@ class TrangChuState extends State<TrangChu> {
 
   bool _dangXuLy = false;
   bool _laVideo = false;
+
+  /// Đang xử lý tệp thứ mấy / tổng số tệp khi chọn nhiều tệp một lúc.
+  int _thu = 0, _tong = 0;
 
   List<KhuVuc> _dsKhuVuc = [];
   KhuVuc? _khuVuc;
@@ -101,63 +106,85 @@ class TrangChuState extends State<TrangChu> {
     return _khuVuc != null || _khongChonKhuVuc;
   }
 
-  Future<void> _chupAnh(ImageSource nguon) async {
+  static const _duoiVideo = ['mp4', 'mov', '3gp', 'mkv', 'webm', 'avi', 'm4v'];
+
+  static bool _laTepVideo(XFile f) =>
+      _duoiVideo.contains(f.path.split('.').last.toLowerCase());
+
+  /// Chụp một ảnh bằng camera.
+  Future<void> _chupAnh() async {
     if (!await _sanSangDo()) return;
     // máy chủ chỉ cần cạnh dài 2048, thu nhỏ trước cho gửi lên nhanh hơn
     final f = await _picker.pickImage(
-        source: nguon, imageQuality: 90, maxWidth: 2048, maxHeight: 2048);
-    if (f == null) return;
-
-    setState(() {
-      _dangXuLy = true;
-      _laVideo = false;
-    });
-    try {
-      final cd = await CaiDat.doc();
-      final kq = await ApiService.demAnh(
-        File(f.path),
-        khuVucId: _khuVuc?.id,
-        cheDoDienTich: cd.cheDoDienTich,
-        chieuCaoNguoi: cd.chieuCao,
-        dienTich: cd.dienTich,
-        tinCay: cd.tinCay,
-      );
-      await _moKetQua(kq);
-    } catch (e) {
-      _baoLoiDo(e);
-    } finally {
-      if (mounted) setState(() => _dangXuLy = false);
-    }
+        source: ImageSource.camera,
+        imageQuality: 90,
+        maxWidth: 2048,
+        maxHeight: 2048);
+    if (f != null) await _xuLyLoat([f]);
   }
 
-  Future<void> _quayVideo(ImageSource nguon) async {
+  /// Chọn một hoặc nhiều ảnh trong thư viện.
+  Future<void> _chonNhieuAnh() async {
     if (!await _sanSangDo()) return;
-    final f = await _picker.pickVideo(
-      source: nguon,
-      maxDuration: const Duration(seconds: 45),
-    );
-    if (f == null) return;
+    final ds = await _picker.pickMultiImage(
+        imageQuality: 90, maxWidth: 2048, maxHeight: 2048);
+    if (ds.isNotEmpty) await _xuLyLoat(ds);
+  }
 
+  /// Chọn một hoặc nhiều video (lỡ chọn kèm ảnh thì vẫn đếm ảnh).
+  Future<void> _chonNhieuVideo() async {
+    if (!await _sanSangDo()) return;
+    final ds = await _picker.pickMultipleMedia();
+    if (ds.isNotEmpty) await _xuLyLoat(ds);
+  }
+
+  /// Gửi lần lượt từng tệp lên máy chủ. Một tệp thì mở thẳng kết quả,
+  /// nhiều tệp thì mở danh sách kết quả. Tệp lỗi không làm dừng cả loạt.
+  Future<void> _xuLyLoat(List<XFile> ds) async {
+    final cd = await CaiDat.doc();
+    final kq = <LanDo>[];
+    final loi = <String>[];
     setState(() {
       _dangXuLy = true;
-      _laVideo = true;
+      _tong = ds.length;
     });
-    try {
-      final cd = await CaiDat.doc();
-      final kq = await ApiService.demVideo(
-        File(f.path),
-        khuVucId: _khuVuc?.id,
-        cheDoDienTich: cd.cheDoDienTich,
-        chieuCaoNguoi: cd.chieuCao,
-        dienTich: cd.dienTich,
-        tinCay: cd.tinCay,
-      );
-      await _moKetQua(kq);
-    } catch (e) {
-      _baoLoiDo(e);
-    } finally {
-      if (mounted) setState(() => _dangXuLy = false);
+    for (var i = 0; i < ds.length; i++) {
+      final f = ds[i];
+      final video = _laTepVideo(f);
+      if (!mounted) return;
+      setState(() {
+        _thu = i + 1;
+        _laVideo = video;
+      });
+      try {
+        final ham = video ? ApiService.demVideo : ApiService.demAnh;
+        kq.add(await ham(
+          File(f.path),
+          khuVucId: _khuVuc?.id,
+          cheDoDienTich: cd.cheDoDienTich,
+          chieuCaoNguoi: cd.chieuCao,
+          dienTich: cd.dienTich,
+          tinCay: cd.tinCay,
+        ));
+      } catch (e) {
+        if (ds.length == 1) {
+          _baoLoiDo(e);
+        } else {
+          loi.add('${f.name}: $e');
+        }
+      }
     }
+    if (!mounted) return;
+    setState(() => _dangXuLy = false);
+    if (ds.length == 1) {
+      if (kq.isNotEmpty) await _moKetQua(kq.first);
+      return;
+    }
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => ManHinhKetQuaLoat(ketQua: kq, loi: loi)));
+    if (mounted) KhungChinh.cua(context)?.duLieuDaDoi();
   }
 
   /// Màn hình camera tự chuyển sang màn hình kết quả khi bấm Dừng,
@@ -228,17 +255,16 @@ class TrangChuState extends State<TrangChu> {
   // -------------------------------------------------------------------
 
   Future<void> _moChonKhuVuc() async {
-    final chon = await showModalBottomSheet<_LuaChon>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Mau.nen,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (c) => _BangChonKhuVuc(
-        ds: _dsKhuVuc,
-        dangChon: _khuVuc?.id,
-      ),
+    final chon = await chonKhuVuc(
+      context,
+      ds: _dsKhuVuc,
+      dangChon: _khuVuc?.id,
+      tieuDe: 'Chọn khu vực đo',
+      nhanKhong: 'Không chọn khu vực',
+      phuKhong: 'Đo thử, không gắn vào khu vực nào',
+      iconKhong: Icons.science_rounded,
+      dangChonKhong: _khongChonKhuVuc,
+      choThem: true,
     );
     if (chon == null || !mounted) return;
 
@@ -288,7 +314,7 @@ class TrangChuState extends State<TrangChu> {
               _LuaChonNguon(
                 icon: Icons.photo_library_rounded,
                 nhan: 'Ảnh có sẵn',
-                phu: 'Chọn ảnh trong thư viện',
+                phu: 'Chọn một hoặc nhiều ảnh, máy đếm lần lượt',
                 onTap: () => Navigator.pop(c, ImageSource.gallery),
               ),
             ],
@@ -296,7 +322,8 @@ class TrangChuState extends State<TrangChu> {
         ),
       ),
     );
-    if (nguon != null) await _chupAnh(nguon);
+    if (nguon == ImageSource.camera) await _chupAnh();
+    if (nguon == ImageSource.gallery) await _chonNhieuAnh();
   }
 
   @override
@@ -339,6 +366,11 @@ class TrangChuState extends State<TrangChu> {
               const SizedBox(height: 30),
               Text(_laVideo ? 'Đang xử lý video' : 'Đang đếm cây',
                   style: Chu.tieuDeLon),
+              if (_tong > 1) ...[
+                const SizedBox(height: 8),
+                Text('Tệp $_thu / $_tong',
+                    style: Chu.nhan.copyWith(color: Mau.laGia)),
+              ],
               const SizedBox(height: 10),
               Text(
                 _laVideo
@@ -382,8 +414,8 @@ class TrangChuState extends State<TrangChu> {
                 mau: Mau.datBazan,
                 icon: Icons.video_library_rounded,
                 nhan: 'Chọn video',
-                phu: 'Đếm cả khu vực',
-                onTap: () => _quayVideo(ImageSource.gallery),
+                phu: 'Đếm cả khu vực, chọn được nhiều video',
+                onTap: _chonNhieuVideo,
               ),
             ),
           ],
@@ -418,16 +450,14 @@ class TrangChuState extends State<TrangChu> {
     final String phu;
     if (kv != null) {
       tieuDe = kv.ten;
-      phu = '${kv.tenLoaiRau} · vừa ${soGon(kv.matDoMin)}–'
-          '${soGon(kv.matDoMax)} cây/m²';
+      phu = '${kv.tenVuon.isEmpty ? '' : '${kv.tenVuon} · '}${kv.tenLoaiRau} · '
+          'vừa ${soGon(kv.matDoMin)}–${soGon(kv.matDoMax)} cây/m²';
     } else if (_khongChonKhuVuc) {
       tieuDe = 'Không chọn khu vực';
       phu = 'Đo thử, lần đo không gắn với khu vực nào';
     } else if (chuaCo) {
       tieuDe = 'Chưa có khu vực nào';
-      phu = ApiService.laQuanLy
-          ? 'Chạm để tạo khu vực đầu tiên'
-          : 'Nhờ quản lý tạo khu vực, hoặc chạm để đo thử';
+      phu = 'Chạm để tạo khu vực đầu tiên, hoặc đo thử';
     } else {
       tieuDe = 'Chọn khu vực';
       phu = 'Chạm để chọn khu vực sắp đo';
@@ -595,74 +625,6 @@ class _LuaChonNguon extends StatelessWidget {
           ],
         ),
       );
-}
-
-/// Kết quả của bảng chọn khu vực.
-class _LuaChon {
-  final KhuVuc? khuVuc; // null = đo không chọn khu vực
-  final bool themMoi;
-  const _LuaChon(this.khuVuc, {this.themMoi = false});
-}
-
-class _BangChonKhuVuc extends StatelessWidget {
-  final List<KhuVuc> ds;
-  final int? dangChon;
-  const _BangChonKhuVuc({required this.ds, this.dangChon});
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.6,
-      maxChildSize: 0.92,
-      builder: (_, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        children: [
-          const _TayCam(),
-          const SizedBox(height: 14),
-          const Text('Chọn khu vực đo', style: Chu.tieuDeLon),
-          const SizedBox(height: 8),
-          ...ds.map((kv) => ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                leading: AnhThuNho(kv.anhDaiDien, coi: 46, bo: 12),
-                title: Text(kv.ten, style: Chu.nhan),
-                subtitle: Text(
-                  '${kv.tenLoaiRau}'
-                  '${kv.lanDoCuoi != null ? ' · đo ${baoLau(kv.lanDoCuoi!)}' : ' · chưa đo'}',
-                  style: Chu.phu,
-                ),
-                trailing: kv.id == dangChon
-                    ? const Icon(Icons.check_circle_rounded, color: Mau.laGia)
-                    : null,
-                onTap: () => Navigator.pop(context, _LuaChon(kv)),
-              )),
-          if (ApiService.laQuanLy)
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: const Icon(Icons.add_circle_outline_rounded, color: Mau.laGia),
-              title: const Text('Thêm khu vực mới',
-                  style: TextStyle(
-                      fontFamily: Chu.font,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Mau.laGia)),
-              onTap: () =>
-                  Navigator.pop(context, const _LuaChon(null, themMoi: true)),
-            ),
-          const Divider(color: Mau.vien, height: 24),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            leading: const Icon(Icons.science_rounded, color: Mau.chuNhat),
-            title: const Text('Không chọn khu vực', style: Chu.nhan),
-            subtitle: const Text('Đo thử, không gắn vào khu vực nào',
-                style: Chu.phu),
-            onTap: () => Navigator.pop(context, const _LuaChon(null)),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Nút hành động lớn — mục tiêu chạm rộng cho người đeo găng hoặc tay bẩn.

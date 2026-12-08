@@ -2,6 +2,7 @@
 Cau hinh he thong.
 Sua o day, khong sua trong code xu ly.
 """
+import os
 from pathlib import Path
 
 # --- Duong dan ---
@@ -73,6 +74,22 @@ SO_DOAN_VIDEO = 3
 # Vi du trong 20 x 20 cm  ->  10000 / 400 = 25 cay/m2
 LOAI_RAU_BAN_DAU = {
     "xa_lach": {"ten": "Xà lách", "min": 20, "max": 25},
+    "bap_cai": {"ten": "Bắp cải", "min": 4, "max": 6},
+}
+
+# --- Thong tin bo du lieu, hien o Cai dat > Mo hinh AI ---
+# So lieu huan luyen (mAP, so epoch...) doc thang tu best.pt, khong ghi o day.
+# Them loai cay moi thi sua lai cho dung.
+BO_DU_LIEU = {
+    "ten": "Bộ ảnh rau của nhóm",
+    "nguon": "Nhóm tự chụp tại 3 vườn rau và tự gán nhãn trên CVAT",
+    "so_anh": 126,
+    "so_cay": 3000,
+    "chia": "103 ảnh huấn luyện · 23 ảnh kiểm tra",
+    "thoi_gian": "Tháng 8 – 10/2026",
+    "giai_doan": "Cây 1 tuần, 2 tuần và 1 tháng sau trồng",
+    "cach_chup": "Chụp thẳng từ trên xuống, mỗi ảnh 12–20 cây",
+    "giay_phep": "Thuộc nhóm thực hiện đồ án, dùng cho học tập và nghiên cứu",
 }
 
 # --- Tai khoan ---
@@ -84,6 +101,13 @@ TAI_KHOAN_BAN_DAU = {
     "ho_ten": "Quản lý",
 }
 SO_NGAY_GIU_DANG_NHAP = 30
+
+# --- Dang nhap bang Google ---
+# Ma "Web client ID" tao trong Google Cloud Console (APIs & Services >
+# Credentials), dang 1234-abc.apps.googleusercontent.com. App lay ma nay tu
+# may chu nen doi o day la xong, khong phai build lai app.
+# De trong thi app an nut "Dang nhap bang Google".
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
 # --- Uoc tinh dien tich khung hinh ---
 # Anh khong mang thong tin khoang cach nen phai uoc tinh dien tich

@@ -33,7 +33,11 @@ import luu_tep                             # noqa: E402
 THU_MUC_FONT = Path(__file__).parent / "fonts"
 TEN_TRANG_THAI = {"day": "Quá dày", "thua": "Quá thưa",
                   "dat": "Phù hợp", "chua_ro": "Chưa rõ"}
-TEN_NGUON = {"anh": "Ảnh", "video": "Video", "truc_tiep": "Realtime"}
+TEN_NGUON = {"anh": "Ảnh", "video": "Video", "truc_tiep": "Quét trực tiếp"}
+LOI_KHUYEN = {"dat": "Mật độ phù hợp, giữ nguyên cách chăm sóc.",
+              "thua": "Còn nhiều chỗ trống, nên trồng dặm thêm cây.",
+              "day": "Cây mọc sát nhau, nên tỉa bớt để cây đủ nắng và thoáng gió.",
+              "chua_ro": "Chưa tính được mật độ vì lần đo không có diện tích."}
 NOI_DUNG = ("tom_tat", "bieu_do", "anh", "ban_do", "bang")
 
 # bang mau giong app
@@ -201,46 +205,125 @@ def _ve_bieu_do(ds, khu_vuc, loai_rau):
 # PDF
 # ---------------------------------------------------------------------------
 
+def _ten_khu_vuc(r):
+    if not r.get("ten_khu_vuc"):
+        return "Không thuộc khu vực"
+    return f"{r['ten_vuon']} · {r['ten_khu_vuc']}" if r.get("ten_vuon") else r["ten_khu_vuc"]
+
+
+def _xu_huong(ds):
+    """So lan do dau va lan do cuoi (co mat do), noi bang loi."""
+    co = [r for r in reversed(ds) if r["mat_do"] is not None]
+    if len(co) < 2:
+        return ""
+    dau, cuoi = co[0]["mat_do"], co[-1]["mat_do"]
+    chenh = cuoi - dau
+    if abs(chenh) < max(1, dau * 0.1):
+        return "Mật độ gần như không đổi so với lần đo đầu tiên."
+    return (f"Mật độ {'tăng' if chenh > 0 else 'giảm'} {_so(abs(chenh))} cây/m² "
+            f"so với lần đo đầu tiên ({_so(dau)} → {_so(cuoi)}).")
+
+
+def _bang_khu_vuc(ds, rong, PHU, O):
+    """Moi khu vuc mot dong: lan do gan nhat va tinh trang (bao cao tat ca)."""
+    gan_nhat = {}
+    so_lan = {}
+    for r in ds:                       # moi nhat truoc
+        k = _ten_khu_vuc(r)
+        so_lan[k] = so_lan.get(k, 0) + 1
+        gan_nhat.setdefault(k, r)
+    if len(gan_nhat) < 2:
+        return None
+    hang = [[Paragraph(h, _kieu("h2", "BVP-SB", 9, colors.white)) for h in
+             ("Vườn · khu vực", "Loại cây", "Số lần đo", "Mật độ gần nhất", "Tình trạng")]]
+    for k, r in gan_nhat.items():
+        hang.append([Paragraph(x, O) for x in (
+            k, r["ten_loai_rau"] or "", str(so_lan[k]),
+            f"{_so(r['mat_do'])} cây/m²" if r["mat_do"] is not None else "—",
+            TEN_TRANG_THAI.get(r["trang_thai"], ""))])
+    bang = Table(hang, colWidths=[rong * c for c in (0.34, 0.16, 0.14, 0.2, 0.16)],
+                 repeatRows=1)
+    kieu = [("BACKGROUND", (0, 0), (-1, 0), XANH_REU),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.4, VIEN),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]
+    for i, r in enumerate(gan_nhat.values(), start=1):
+        kieu.append(("TEXTCOLOR", (4, i), (4, i), colors.HexColor(MAU_HEX.get(r["trang_thai"], "#6E6A60"))))
+    bang.setStyle(TableStyle(kieu))
+    return bang
+
+
 def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
     _dang_ky_font()
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm,
                             topMargin=16 * mm, bottomMargin=16 * mm,
-                            title="Báo cáo mật độ", author=nguoi_lap)
+                            title="Báo cáo mật độ cây trồng", author=nguoi_lap)
     rong = A4[0] - 32 * mm
-    TD = _kieu("td", "BVP-B", 20, XANH_REU, spaceAfter=2)
-    MUC = _kieu("muc", "BVP-B", 13, XANH_REU, spaceBefore=12, spaceAfter=6)
+    TD = _kieu("td", "BVP-B", 19, XANH_REU, spaceAfter=4)
+    MUC = _kieu("muc", "BVP-B", 13, XANH_REU, spaceBefore=14, spaceAfter=6)
     THAN = _kieu("than", "BVP", 10, colors.HexColor("#2B2A26"))
     PHU = _kieu("phu", "BVP", 9, CHU_NHAT)
+    O = _kieu("o", "BVP", 8.5)
 
-    ten_kv = khu_vuc["ten"] if khu_vuc else "Toàn bộ khu vực"
+    if khu_vuc:
+        ten_kv = (f"{khu_vuc['ten_vuon']} · {khu_vuc['ten']}"
+                  if khu_vuc.get("ten_vuon") else khu_vuc["ten"])
+    else:
+        ten_kv = "Tất cả vườn và khu vực"
     tt = tom_tat(ds, khu_vuc)
-    the = []
+    the = [Paragraph("Báo cáo theo dõi mật độ cây trồng", TD)]
 
-    # --- tieu de ---
-    the.append(Paragraph(f"Báo cáo mật độ — {ten_kv}", TD))
-    dong_phu = [f"Lập ngày {datetime.now():%d/%m/%Y %H:%M} · {nguoi_lap}", khoang]
+    # --- thong tin chung ---
+    thong_tin = [("Vườn / khu vực", ten_kv), ("Thời gian", khoang)]
     if loai_rau:
-        dong_phu.append(f"{loai_rau['ten']} · mật độ phù hợp "
-                        f"{_so(loai_rau['mat_do_min'], 0)}–{_so(loai_rau['mat_do_max'], 0)} cây/m²")
-    the.append(Paragraph(" · ".join(d for d in dong_phu if d), PHU))
-    the.append(Spacer(1, 8))
+        thong_tin.append(("Loại cây", f"{loai_rau['ten']} — mật độ phù hợp "
+                          f"{_so(loai_rau['mat_do_min'], 0)}–{_so(loai_rau['mat_do_max'], 0)} cây/m²"))
+    thong_tin.append(("Người lập", f"{nguoi_lap} · {datetime.now():%d/%m/%Y %H:%M}"))
+    bang = Table([[Paragraph(a, PHU), Paragraph(b, THAN)] for a, b in thong_tin],
+                 colWidths=[rong * 0.24, rong * 0.76])
+    bang.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                              ("TOPPADDING", (0, 0), (-1, -1), 2),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                              ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+    the += [bang, Spacer(1, 8)]
 
     if not ds:
-        the.append(Paragraph("Không có lần quét nào trong khoảng thời gian đã chọn.", THAN))
+        the.append(Paragraph("Không có lần đo nào trong khoảng thời gian đã chọn.", THAN))
         doc.build(the)
         return buf.getvalue()
 
+    # --- ket luan nhanh: doc mot doan la biet vuon dang the nao ---
+    ttc = tt["trang_thai_cuoi"]
+    cuoi = ds[0]
+    md_cuoi = (f"{_so(tt['mat_do_cuoi'])} cây/m²" if tt["mat_do_cuoi"] is not None
+               else "chưa có mật độ")
+    noi = (f"<b>Lần đo gần nhất</b> ({_ngay(tt['den']):%d/%m/%Y}, {_ten_khu_vuc(cuoi)}): "
+           f"đếm được <b>{tt['so_cay_cuoi']} cây</b>, mật độ <b>{md_cuoi}</b> — "
+           f"<b>{TEN_TRANG_THAI.get(ttc, '')}</b>. {LOI_KHUYEN.get(ttc, '')}")
+    xu = _xu_huong(ds) if khu_vuc else ""
+    ket = [Paragraph(noi, THAN)]
+    if xu:
+        ket.append(Spacer(1, 4))
+        ket.append(Paragraph(xu, THAN))
+    hop = Table([[ket]], colWidths=[rong])
+    hop.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EEF3E6")),
+        ("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor(MAU_HEX.get(ttc, "#6E6A60"))),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
+    the += [Paragraph("Kết luận nhanh", MUC), hop]
+
     # --- tom tat ---
     if "tom_tat" in noi_dung:
-        the.append(Paragraph("Tóm tắt số liệu", MUC))
+        the.append(Paragraph("Số liệu tổng hợp", MUC))
         o = [
-            ("Số lần quét", f"{tt['so_lan']}"),
-            ("Mật độ gần nhất", f"{_so(tt['mat_do_cuoi'])} cây/m²"),
+            ("Số lần đo", f"{tt['so_lan']}"),
             ("Mật độ trung bình", f"{_so(tt['mat_do_tb'])} cây/m²"),
-            ("Độ phủ trung bình", f"{_so(tt['che_phu_tb'], 0)}%"),
+            ("Cao nhất · thấp nhất", f"{_so(tt['mat_do_cao'])} · {_so(tt['mat_do_thap'])}"),
+            ("Độ che phủ trung bình", f"{_so(tt['che_phu_tb'], 0)}%"),
         ]
-        SO = _kieu("so", "BVP-B", 15, XANH_REU)
+        SO = _kieu("so", "BVP-B", 14, XANH_REU)
         bang = Table([[Paragraph(n, PHU) for n, _ in o],
                       [Paragraph(v, SO) for _, v in o]],
                      colWidths=[rong / 4] * 4)
@@ -251,27 +334,32 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
             ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ]))
-        the.append(bang)
-        the.append(Spacer(1, 6))
+        the += [bang, Spacer(1, 6)]
+        d = tt["dem"]
         khoang_ngay = ""
         if tt.get("ngay_tu") is not None:
-            khoang_ngay = f" (ngày {tt['ngay_tu']} đến ngày {tt['ngay_den']} sau trồng)"
+            khoang_ngay = f" (cây được {tt['ngay_tu']} đến {tt['ngay_den']} ngày tuổi)"
         the.append(Paragraph(
-            f"Từ {_ngay(tt['tu']):%d/%m/%Y} đến {_ngay(tt['den']):%d/%m/%Y}{khoang_ngay}. "
-            f"Mật độ cao nhất {_so(tt['mat_do_cao'])}, thấp nhất {_so(tt['mat_do_thap'])} cây/m². "
-            f"Số lần phù hợp: {tt['dem']['dat']} · quá dày: {tt['dem']['day']} · "
-            f"quá thưa: {tt['dem']['thua']}. Lần quét gần nhất: "
-            f"{TEN_TRANG_THAI.get(tt['trang_thai_cuoi'], '')}.", THAN))
+            f"Đo từ {_ngay(tt['tu']):%d/%m/%Y} đến {_ngay(tt['den']):%d/%m/%Y}{khoang_ngay}. "
+            f"Trong {tt['so_lan']} lần đo có {d['dat']} lần mật độ phù hợp, "
+            f"{d['day']} lần trồng quá dày và {d['thua']} lần trồng quá thưa.", THAN))
+        if not khu_vuc:
+            bkv = _bang_khu_vuc(ds, rong, PHU, O)
+            if bkv is not None:
+                the += [Paragraph("Tình trạng từng khu vực", MUC), bkv]
 
     # --- bieu do ---
     if "bieu_do" in noi_dung:
         png = _ve_bieu_do(ds, khu_vuc, loai_rau)
         if png:
-            the.append(Paragraph("Mật độ theo thời gian", MUC))
-            the.append(Image(png, width=rong, height=rong * 3.0 / 7.2))
+            the.append(KeepTogether([
+                Paragraph("Mật độ theo thời gian", MUC),
+                Image(png, width=rong, height=rong * 3.0 / 7.2),
+                Paragraph("Dải xanh nhạt là khoảng mật độ phù hợp. Chấm xanh: phù hợp, "
+                          "chấm vàng: quá thưa, chấm nâu: quá dày.", PHU)]))
 
     # --- anh co mask ---
-    def luoi_anh(tieu_de, cap):
+    def luoi_anh(tieu_de, giai_thich, cap):
         o = []
         for duong, chu in cap:
             p = _tep(duong)
@@ -297,38 +385,41 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
         bang.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"),
                                   ("VALIGN", (0, 0), (-1, -1), "TOP"),
                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
-        the.append(KeepTogether([Paragraph(tieu_de, MUC), bang]))
+        the.append(KeepTogether([Paragraph(tieu_de, MUC), Paragraph(giai_thich, PHU),
+                                 Spacer(1, 4), bang]))
 
     def chu_thich(r):
         t = _ngay(r["thoi_diem"])
-        nst = _ngay_sau_trong(khu_vuc, r["thoi_diem"])
         md = f" · {_so(r['mat_do'])} cây/m²" if r["mat_do"] is not None else ""
-        return (f"{t:%d/%m %H:%M}{f' · ngày {nst}' if nst is not None else ''} · "
-                f"{TEN_NGUON.get(r['nguon'], '')} · {r['so_cay']} cây{md}")
+        gc = f" · {r['ghi_chu']}" if r.get("ghi_chu") else ""
+        kv = "" if khu_vuc else f"{_ten_khu_vuc(r)} · "
+        return f"{kv}{t:%d/%m %H:%M} · {r['so_cay']} cây{md}{gc}"
 
     if "anh" in noi_dung:
-        luoi_anh("Ảnh có mask và số đếm",
+        luoi_anh("Ảnh đếm cây",
+                 "Mỗi cây được viền đỏ và đánh số thứ tự, số lớn nhất là tổng số cây.",
                  [(_anh_cua(r), chu_thich(r)) for r in ds if _anh_cua(r)][:6])
     if "ban_do" in noi_dung:
-        luoi_anh("Bản đồ mật độ phân bố",
+        luoi_anh("Bản đồ mật độ",
+                 "Vàng: chỗ trồng thưa, nên dặm thêm · Xanh: mật độ vừa · "
+                 "Đỏ: chỗ trồng dày, nên tỉa bớt.",
                  [(r["anh_ban_do"], chu_thich(r)) for r in ds if r.get("anh_ban_do")][:4])
 
     # --- bang chi tiet ---
     if "bang" in noi_dung:
-        the.append(PageBreak() if len(the) > 12 else Spacer(1, 4))
-        the.append(Paragraph("Bảng chi tiết từng lần quét", MUC))
-        o = _kieu("o", "BVP", 8.5)
-        dau = ["Thời điểm", "Khu vực", "Nguồn", "Người đo", "Số cây",
-               "Cây/m²", "Độ phủ", "Trạng thái"]
+        the.append(PageBreak() if len(the) > 14 else Spacer(1, 4))
+        the.append(Paragraph("Chi tiết từng lần đo", MUC))
+        dau = ["Thời điểm", "Vườn · khu vực", "Ghi chú", "Cách đo", "Số cây",
+               "Cây/m²", "Che phủ", "Tình trạng"]
         hang = [[Paragraph(h, _kieu("h", "BVP-SB", 8.5, colors.white)) for h in dau]]
         for r in ds:
-            hang.append([Paragraph(x, o) for x in (
+            hang.append([Paragraph(x, O) for x in (
                 f"{_ngay(r['thoi_diem']):%d/%m/%Y %H:%M}",
-                r["ten_khu_vuc"] or "—", TEN_NGUON.get(r["nguon"], ""),
-                r["nguoi_do"] or "—", str(r["so_cay"]), _so(r["mat_do"]),
+                _ten_khu_vuc(r), r.get("ghi_chu") or "",
+                TEN_NGUON.get(r["nguon"], ""), str(r["so_cay"]), _so(r["mat_do"]),
                 f"{_so(r['do_che_phu'], 0)}%" if r["do_che_phu"] is not None else "—",
                 TEN_TRANG_THAI.get(r["trang_thai"], ""))])
-        rong_cot = [27, 26, 17, 26, 13, 15, 14, 20]
+        rong_cot = [22, 27, 22, 16, 12, 15, 14, 18]
         tong = sum(rong_cot)
         bang = Table(hang, colWidths=[rong * c / tong for c in rong_cot], repeatRows=1)
         kieu = [("BACKGROUND", (0, 0), (-1, 0), XANH_REU),
@@ -341,11 +432,22 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
         bang.setStyle(TableStyle(kieu))
         the.append(bang)
 
+    # --- cach doc ---
+    the.append(KeepTogether([
+        Paragraph("Cách đọc báo cáo", MUC),
+        Paragraph("<b>Mật độ</b>: số cây trên mỗi mét vuông, tính từ số cây đếm được và "
+                  "diện tích vùng chụp (ước tính theo chiều cao người chụp hoặc nhập tay).", THAN),
+        Paragraph("<b>Độ che phủ</b>: phần trăm mặt đất được lá che, tăng dần khi cây lớn.", THAN),
+        Paragraph("<b>Tình trạng</b>: so mật độ với khoảng phù hợp của loại cây. Dưới khoảng "
+                  "là quá thưa, trên khoảng là quá dày.", THAN),
+        Paragraph("Số liệu do ứng dụng tự đếm bằng AI, có thể lệch khoảng 1–2 cây mỗi ảnh "
+                  "với cây sát mép ảnh hoặc lá chồng lên nhau.", PHU)]))
+
     def chan_trang(canvas, _doc):
         canvas.saveState()
         canvas.setFont("BVP", 8)
         canvas.setFillColor(CHU_NHAT)
-        canvas.drawString(16 * mm, 9 * mm, "Đếm thân, lá · Báo cáo mật độ")
+        canvas.drawString(16 * mm, 9 * mm, "Đếm thân, lá · Báo cáo mật độ cây trồng")
         canvas.drawRightString(A4[0] - 16 * mm, 9 * mm, f"Trang {canvas.getPageNumber()}")
         canvas.restoreState()
 
@@ -361,12 +463,13 @@ def tao_csv(ds):
     buf = io.StringIO()
     buf.write("﻿")          # BOM de Excel doc dung tieng Viet
     w = csv.writer(buf)
-    w.writerow(["Thời điểm", "Khu vực", "Loại cây", "Nguồn", "Người đo",
+    w.writerow(["Thời điểm", "Vườn", "Khu vực", "Loại cây", "Cách đo", "Người đo",
                 "Số cây", "Diện tích (m2)", "Mật độ (cây/m2)",
                 "Độ che phủ (%)", "Trạng thái", "Ghi chú"])
     for r in ds:
         w.writerow([
             r["thoi_diem"].replace("T", " "),
+            r.get("ten_vuon") or "",
             r["ten_khu_vuc"] or "Không thuộc khu vực",
             r["ten_loai_rau"] or r["loai_rau"],
             TEN_NGUON.get(r["nguon"], r["nguon"]),

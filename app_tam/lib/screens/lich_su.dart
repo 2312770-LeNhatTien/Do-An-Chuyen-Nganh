@@ -8,7 +8,7 @@ import '../widgets/dong_lan_do.dart';
 import 'ket_qua.dart';
 
 /// Tab Lịch sử: toàn bộ lần đo, kể cả lần đo không thuộc khu vực nào.
-/// Tìm theo tên khu vực hoặc ngày, lọc theo nguồn, nhóm theo ngày.
+/// Tìm theo vườn, khu vực, ghi chú hoặc ngày, lọc theo nguồn, nhóm theo ngày.
 class ManHinhLichSu extends StatefulWidget {
   const ManHinhLichSu({super.key});
   @override
@@ -60,22 +60,23 @@ class ManHinhLichSuState extends State<ManHinhLichSu> {
     }
   }
 
-  /// Khớp tên khu vực, loại cây, người đo, hoặc ngày dạng 13/10, 13/10/2026.
+  /// Khớp tên vườn, khu vực, ghi chú, loại cây, hoặc ngày dạng 13/10,
+  /// 13/10/2026. Không phân biệt dấu: gõ "luong 1" vẫn ra "Luống 1".
   bool _khop(LanDo l) {
     if (_nguon != null && l.nguon != _nguon) return false;
-    final q = _tim.trim().toLowerCase();
+    final q = boDau(_tim.trim());
     if (q.isEmpty) return true;
     final t = l.thoiDiem;
     final chuoi = [
-      l.tenHienThiKhuVuc,
+      l.viTri,
+      l.ghiChu,
       l.tenLoaiRau ?? '',
-      l.nguoiDo ?? '',
       '${t.day}/${t.month}',
       '${haiSo(t.day)}/${haiSo(t.month)}',
       '${haiSo(t.day)}/${haiSo(t.month)}/${t.year}',
       '${t.day}/${t.month}/${t.year}',
-    ].join(' | ').toLowerCase();
-    return chuoi.contains(q);
+    ].join(' | ');
+    return boDau(chuoi).contains(q);
   }
 
   static const _thu = [
@@ -124,7 +125,7 @@ class ManHinhLichSuState extends State<ManHinhLichSu> {
                 onChanged: (v) => setState(() => _tim = v),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Tìm theo khu vực hoặc ngày',
+                  hintText: 'Tìm vườn, khu vực, ghi chú hoặc ngày',
                   hintStyle: Chu.phu.copyWith(fontSize: 15),
                   filled: true,
                   fillColor: Mau.the,

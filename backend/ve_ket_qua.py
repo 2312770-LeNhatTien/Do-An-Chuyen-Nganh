@@ -20,12 +20,14 @@ from PIL import Image, ImageDraw, ImageFont
 DO = (60, 60, 255)
 TRANG = (255, 255, 255)
 
-# mau ban do mat do (BGR) - mau thuan, de phan biet tren nen dat nau
+# mau ban do mat do (BGR) - mau diu, phu mong len anh de van thay ro cay
 MAU_TRANG_THAI = {
-    "thua": (0, 215, 255),      # vang
-    "dat": (60, 190, 60),       # xanh la
-    "day": (50, 50, 230),       # do
+    "thua": (70, 205, 250),     # vang
+    "dat": (110, 205, 110),     # xanh la
+    "day": (100, 100, 235),     # do
 }
+TEN_VUNG = {"thua": "Thưa", "dat": "Vừa", "day": "Dày"}
+TEN_MAU = {"thua": "Vàng", "dat": "Xanh", "day": "Đỏ"}
 
 
 PHONG_CHU = [
@@ -160,43 +162,67 @@ def ve_anh_ket_qua(anh, items, so_cay, do_che_phu=None):
 # BAN DO MAT DO
 # ---------------------------------------------------------------------------
 
-def ve_ban_do(anh, ban_do, loai_rau, items, do_mo=0.5):
+def ve_ban_do(anh, ban_do, loai_rau, items, do_mo=0.38):
     """
     To mau tung cho theo mat do: vang = thua, xanh = vua, do = day.
-    Mau loang min chu khong chia o, va co chu thich ngay tren anh.
+    Mau phu mong, ranh gioi la duong trang manh, chu thich gon o goc anh.
     """
     h, w = anh.shape[:2]
     s = _ti_le(anh)
     md = cv2.resize(ban_do["mat_do"], (w, h), interpolation=cv2.INTER_LINEAR)
 
-    lop = np.empty_like(anh)
-    lop[:] = MAU_TRANG_THAI["dat"]
-    lop[md < loai_rau["mat_do_min"]] = MAU_TRANG_THAI["thua"]
-    lop[md > loai_rau["mat_do_max"]] = MAU_TRANG_THAI["day"]
-    ra = cv2.addWeighted(lop, do_mo, anh, 1 - do_mo, 0)
-
-    # duong ranh gioi giua cac vung cho de phan biet
     nhan = np.zeros((h, w), np.uint8)
     nhan[md < loai_rau["mat_do_min"]] = 1
     nhan[md > loai_rau["mat_do_max"]] = 2
+    lop = np.empty_like(anh)
+    for i, k in enumerate(("dat", "thua", "day")):
+        lop[nhan == i] = MAU_TRANG_THAI[k]
+    ra = cv2.addWeighted(lop, do_mo, anh, 1 - do_mo, 0)
+
+    # duong ranh gioi giua cac vung, mong va trang
     vien = cv2.morphologyEx(nhan, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
-    ra[cv2.dilate(vien, np.ones((max(1, round(2 * s)),) * 2, np.uint8)) > 0] = TRANG
+    ra[vien > 0] = (ra[vien > 0] * 0.3 + 255 * 0.7).astype(np.uint8)
 
     for it in items:
         cx, cy = map(int, it["tam"])
-        r = max(4, round(6 * s))
+        r = max(4, round(5 * s))
         cv2.circle(ra, (cx, cy), r, TRANG, -1)
         cv2.circle(ra, (cx, cy), r, (40, 40, 40), max(1, round(1.5 * s)))
+    return _chu_thich_ban_do(ra, ban_do["ti_le"], s)
 
-    tl = ban_do["ti_le"]
-    lo, hi = loai_rau["mat_do_min"], loai_rau["mat_do_max"]
-    dong = [
-        ("Bản đồ mật độ", 26 * s, (255, 255, 255)),
-        (f"Vàng · thưa (dưới {lo:g} cây/m²): {tl['thua']}%", 19 * s, (255, 215, 0)),
-        (f"Xanh · vừa ({lo:g}–{hi:g} cây/m²): {tl['dat']}%", 19 * s, (110, 231, 110)),
-        (f"Đỏ · dày (trên {hi:g} cây/m²): {tl['day']}%", 19 * s, (255, 110, 110)),
-    ]
-    return ve_bang(ra, dong, goc=(round(16 * s), round(16 * s)), le=round(14 * s))
+
+def _chu_thich_ban_do(anh, ti_le, s):
+    """Bang chu thich: o mau + 'Thua' + phan tram, nen toi mo o goc trai."""
+    font = _phong_chu(round(20 * s))
+    font_to = _phong_chu(round(22 * s))
+    if font is None:
+        return ve_bang(anh, [(f"{TEN_MAU[k]} - {TEN_VUNG[k]}: {ti_le[k]}%",
+                              20 * s, (255, 255, 255)) for k in TEN_VUNG])
+    le, dong, o = round(14 * s), round(32 * s), round(18 * s)
+    chu = max(font.getlength(f"{TEN_MAU[k]} · {TEN_VUNG[k]}") for k in TEN_VUNG)
+    rong = round(le + o + 10 * s + chu + 24 * s + font.getlength("100%") + le)
+    cao = 2 * le + round(30 * s) + 3 * dong
+    x0 = y0 = round(16 * s)
+    x1, y1 = min(anh.shape[1], x0 + rong), min(anh.shape[0], y0 + cao)
+    anh[y0:y1, x0:x1] = (anh[y0:y1, x0:x1] * 0.35).astype(np.uint8)
+
+    pil = Image.fromarray(cv2.cvtColor(anh[y0:y1, x0:x1], cv2.COLOR_BGR2RGB))
+    ve = ImageDraw.Draw(pil)
+    ve.text((le, le - round(2 * s)), "Bản đồ mật độ", font=font_to,
+            fill=(255, 255, 255))
+    y = le + round(34 * s)
+    for k in ("thua", "dat", "day"):
+        b, g, r = MAU_TRANG_THAI[k]
+        ve.rounded_rectangle((le, y, le + o, y + o), radius=round(4 * s),
+                             fill=(r, g, b))
+        ve.text((le + o + round(10 * s), y - round(3 * s)),
+                f"{TEN_MAU[k]} · {TEN_VUNG[k]}", font=font, fill=(255, 255, 255))
+        pt = f"{ti_le[k]}%"
+        ve.text((rong - le - font.getlength(pt), y - round(3 * s)), pt,
+                font=font, fill=(255, 255, 255))
+        y += dong
+    anh[y0:y1, x0:x1] = cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
+    return anh
 
 
 # ---------------------------------------------------------------------------
