@@ -5,6 +5,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
+import '../widgets/goi_y.dart';
 import '../widgets/xem_video.dart';
 
 /// Màn hình kết quả một lần đo — dùng cho cả kết quả vừa đo xong lẫn khi
@@ -286,6 +287,10 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                   fontSize: 16,
                   color: Colors.white,
                   height: 1.4)),
+          if (kq.goiY != null && kq.goiY!.hanhDong != 'giu') ...[
+            const SizedBox(height: 12),
+            TheGoiY(kq.goiY!, nenToi: true),
+          ],
           if (kq.matDo != null && kq.nguongMax > 0) ...[
             const SizedBox(height: 16),
             Padding(

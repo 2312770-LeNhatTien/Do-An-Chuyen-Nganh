@@ -197,8 +197,7 @@ class TheTinhTrang extends StatelessWidget {
         ),
       _ => (
           'Phù hợp',
-          'Mật độ $md cây/m² nằm trong ngưỡng '
-              '${soGon(kv.matDoMin)}–${soGon(kv.matDoMax)}.'
+          'Mật độ $md cây/m², cây có đủ chỗ phát triển.'
         ),
     };
     final mau = Mau.theoTrangThai(tt);

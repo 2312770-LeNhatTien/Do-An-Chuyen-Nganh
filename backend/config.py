@@ -14,6 +14,12 @@ DUONG_DAN_MODEL = THU_MUC_GOC / "models" / "best.pt"
 #   pip install openvino==2025.4.1
 #   yolo export model=models/best.pt format=openvino dynamic=True
 DUONG_DAN_MODEL_NHANH = THU_MUC_GOC / "models" / "best_openvino_model"
+
+# Ban 3 lop hay nham bap cai voi sup lo (la giong nhau) nen dem thieu bap cai.
+# Khu vuc xa lach, bap cai dung ban 2 lop cu, chi khu vuc sup lo dung ban 3 lop.
+DUONG_DAN_MODEL_2LOP = THU_MUC_GOC / "models" / "hai_lop" / "best.pt"
+DUONG_DAN_MODEL_2LOP_NHANH = THU_MUC_GOC / "models" / "hai_lop" / "best_openvino_model"
+LOAI_DUNG_BAN_3LOP = {"sup_lo"}
 DUONG_DAN_DB = THU_MUC_GOC / "du_lieu.db"
 THU_MUC_ANH_RA = THU_MUC_GOC / "ket_qua"      # anh ket qua, ban do mat do
 THU_MUC_VIDEO_RA = THU_MUC_GOC / "video_ra"   # video ket qua

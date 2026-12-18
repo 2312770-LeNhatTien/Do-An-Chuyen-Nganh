@@ -99,6 +99,34 @@ class LoaiRau {
       );
 }
 
+/// Gợi ý việc cần làm sau lần đo: trồng dặm, tỉa bớt bao nhiêu cây.
+class GoiY {
+  /// 'dam' | 'tia' | 'theo_doi' | 'giu'
+  final String hanhDong;
+  final int soCay;
+  final String noiDung;
+
+  GoiY({required this.hanhDong, this.soCay = 0, this.noiDung = ''});
+
+  bool get canLam => hanhDong == 'dam' || hanhDong == 'tia';
+
+  /// "Dặm ~12 cây", "Tỉa ~5 cây"... cho ô nhỏ ở màn tổng quan.
+  String get ngan => switch (hanhDong) {
+        'dam' => 'Dặm khoảng $soCay cây',
+        'tia' => 'Tỉa khoảng $soCay cây',
+        'theo_doi' => 'Theo dõi thêm',
+        _ => 'Giữ nguyên',
+      };
+
+  static GoiY? tuJson(dynamic j) => j is Map
+      ? GoiY(
+          hanhDong: j['hanh_dong'] ?? 'giu',
+          soCay: _soNguyen(j['so_cay']),
+          noiDung: j['noi_dung'] ?? '',
+        )
+      : null;
+}
+
 class KhuVuc {
   final int id;
   final int? vuonId;
@@ -114,6 +142,9 @@ class KhuVuc {
 
   /// Ảnh kết quả của lần đo gần nhất — làm ảnh thu nhỏ cho thẻ khu vực.
   final String? anhDaiDien;
+
+  /// Gợi ý dặm / tỉa theo lần đo gần nhất.
+  final GoiY? goiY;
 
   KhuVuc({
     required this.id,
@@ -134,6 +165,7 @@ class KhuVuc {
     this.chePhuGanNhat,
     this.trangThaiGanNhat,
     this.anhDaiDien,
+    this.goiY,
   });
 
   factory KhuVuc.tuJson(Map<String, dynamic> j) => KhuVuc(
@@ -155,6 +187,7 @@ class KhuVuc {
         chePhuGanNhat: _soThuc(j['che_phu_gan_nhat']),
         trangThaiGanNhat: j['trang_thai_gan_nhat'],
         anhDaiDien: j['anh_dai_dien'],
+        goiY: GoiY.tuJson(j['goi_y']),
       );
 
   /// "Vườn nhà · Khu A"
@@ -184,6 +217,7 @@ class LanDo {
   final String? anhKetQua, anhBanDo, video;
   final List<String> khungTieuBieu;
   final Map<String, dynamic> chiTiet;
+  final GoiY? goiY;
 
   LanDo({
     required this.id,
@@ -210,6 +244,7 @@ class LanDo {
     this.video,
     this.khungTieuBieu = const [],
     this.chiTiet = const {},
+    this.goiY,
   });
 
   /// Video quay sẵn và đếm trực tiếp đều là đếm cả khu vực bằng tracking.
@@ -270,6 +305,7 @@ class LanDo {
         chiTiet: (j['chi_tiet'] is Map)
             ? Map<String, dynamic>.from(j['chi_tiet'] as Map)
             : const {},
+        goiY: GoiY.tuJson(j['goi_y']),
       );
 }
 

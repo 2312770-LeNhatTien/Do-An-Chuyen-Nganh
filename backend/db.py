@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 import config
+from mat_do import goi_y
 
 DUONG_DAN_DB = config.DUONG_DAN_DB
 
@@ -551,6 +552,7 @@ SQL_KHU_VUC = """
            g.mat_do     AS mat_do_gan_nhat,
            g.do_che_phu AS che_phu_gan_nhat,
            g.trang_thai AS trang_thai_gan_nhat,
+           g.dien_tich  AS dt_chup_gan_nhat,
            g.anh_ket_qua AS anh_gan_nhat,
            g.khung_tieu_bieu AS khung_gan_nhat
     FROM khu_vuc kv
@@ -575,6 +577,8 @@ def _doc_khu_vuc(r):
         except ValueError:
             anh = None
     d["anh_dai_dien"] = anh
+    d["goi_y"] = goi_y(d["mat_do_gan_nhat"], d["mat_do_min"], d["mat_do_max"],
+                       d["dien_tich"], d.pop("dt_chup_gan_nhat", None))
     return d
 
 
@@ -659,7 +663,9 @@ def luu_lan_do(du_lieu: dict) -> int:
                 """INSERT INTO canh_bao (lan_do_id, loai, noi_dung, thoi_diem)
                    VALUES (?,?,?,?)""",
                 (lan_do_id, du_lieu["trang_thai"],
-                 du_lieu.get("thong_bao", ""), du_lieu["thoi_diem"]),
+                 " ".join(x for x in (du_lieu.get("thong_bao"),
+                                      du_lieu.get("goi_y")) if x),
+                 du_lieu["thoi_diem"]),
             )
         return lan_do_id
 
@@ -672,7 +678,7 @@ SQL_LAN_DO = """
            ld.chi_tiet, ld.chu_id, kv.vuon_id, v.ten AS ten_vuon,
            kv.ten AS ten_khu_vuc, nd.ho_ten AS nguoi_do,
            lr.ten AS ten_loai_rau, lr.mat_do_min AS nguong_min,
-           lr.mat_do_max AS nguong_max
+           lr.mat_do_max AS nguong_max, kv.dien_tich AS dien_tich_khu_vuc
     FROM lan_do ld
     LEFT JOIN khu_vuc kv   ON kv.id = ld.khu_vuc_id
     LEFT JOIN vuon v       ON v.id = kv.vuon_id
@@ -688,6 +694,8 @@ def _doc_lan_do(r):
             d[k] = json.loads(d[k]) if d[k] else mac_dinh
         except ValueError:
             d[k] = mac_dinh
+    d["goi_y"] = goi_y(d["mat_do"], d["nguong_min"], d["nguong_max"],
+                       d["dien_tich_khu_vuc"], d["dien_tich"])
     return d
 
 

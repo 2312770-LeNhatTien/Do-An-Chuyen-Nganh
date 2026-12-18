@@ -85,10 +85,10 @@ def _rut_gon(poly):
 class PhienDem:
     """Mot lan dem truc tiep, tu luc bam Bat dau den luc bam Dung."""
 
-    def __init__(self, min_frame=None, conf=None):
+    def __init__(self, min_frame=None, conf=None, ma_loai=None):
         # Moi phien mot doi tuong mo hinh rieng: bo theo doi gan vao doi
         # tuong mo hinh, dung chung thi ID cua phien truoc lan sang phien sau.
-        self.model = dem_cay.nap_mo_hinh()
+        self.model = dem_cay.nap_theo_loai(ma_loai)
         self.min_frame = min_frame or config.MIN_FRAME_TRUC_TIEP
         self.conf = conf or config.CONF_MIN
 

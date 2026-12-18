@@ -20,26 +20,27 @@ import ve_ket_qua as ve
 # NAP MO HINH
 # ---------------------------------------------------------------------------
 
-def nap_mo_hinh():
+def nap_mo_hinh(pt=None, ov=None):
     """
     Thu tu uu tien: card NVIDIA (nhanh nhat) -> ban OpenVINO tren CPU
     (nhanh hon ~3 lan) -> best.pt tren CPU.
     """
+    pt = pt or config.DUONG_DAN_MODEL
+    ov = ov or config.DUONG_DAN_MODEL_NHANH
     if torch.cuda.is_available():
-        m = YOLO(str(config.DUONG_DAN_MODEL))
+        m = YOLO(str(pt))
         m.overrides["device"] = 0       # moi lan predict/track deu chay tren GPU
         m.predict(np.zeros((640, 448, 3), np.uint8), imgsz=(640, 448), verbose=False)
         return m
-    ov = config.DUONG_DAN_MODEL_NHANH
     xml = ov / "best.xml"
-    if xml.exists() and xml.stat().st_mtime < config.DUONG_DAN_MODEL.stat().st_mtime:
+    if xml.exists() and xml.stat().st_mtime < pt.stat().st_mtime:
         # best.pt vua train lai ma chua xuat lai -> ban OpenVINO da cu
         print("best.pt mới hơn bản OpenVINO, tạm dùng best.pt. Xuất lại bằng lệnh: "
               "yolo export model=models/best.pt format=openvino dynamic=True")
     elif ov.exists():
         try:
             _chi_dung_cpu()
-            m = YOLO(str(config.DUONG_DAN_MODEL_NHANH), task="segment")
+            m = YOLO(str(ov), task="segment")
             # chay thu anh ngang va anh doc: thieu thu vien openvino, hoac
             # ban xuat cu khong co dynamic=True thi loi ngay o day
             for h, w in ((384, 640), (640, 448)):
@@ -49,7 +50,19 @@ def nap_mo_hinh():
             print("Không dùng được mô hình OpenVINO, chuyển sang best.pt. "
                   "Xuất lại bằng lệnh: yolo export model=models/best.pt "
                   f"format=openvino dynamic=True\n  Lỗi: {e!r}")
-    return YOLO(str(config.DUONG_DAN_MODEL))
+    return YOLO(str(pt))
+
+
+def dung_ban_3lop(ma_loai):
+    """Khu vuc sup lo (hoac khong co ban 2 lop) thi dung ban 3 lop."""
+    return (ma_loai in config.LOAI_DUNG_BAN_3LOP
+            or not config.DUONG_DAN_MODEL_2LOP.exists())
+
+
+def nap_theo_loai(ma_loai):
+    if dung_ban_3lop(ma_loai):
+        return nap_mo_hinh()
+    return nap_mo_hinh(config.DUONG_DAN_MODEL_2LOP, config.DUONG_DAN_MODEL_2LOP_NHANH)
 
 
 def ten_mo_hinh(m):

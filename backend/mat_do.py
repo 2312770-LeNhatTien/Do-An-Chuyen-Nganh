@@ -71,6 +71,42 @@ def danh_gia(mat_do, loai_rau: dict):
             "nguong_min": tmin, "nguong_max": tmax}
 
 
+def goi_y(mat_do, tmin, tmax, dt_khu_vuc=None, dt_chup=None):
+    """
+    Goi y viec can lam: dam them hay tia bot khoang bao nhieu cay.
+
+    So cay = phan mat do thieu (hoac thua) x dien tich. Co dien tich ca khu
+    vuc thi tinh cho ca khu vuc, khong thi chi tinh cho vung vua chup.
+    Mat do do tren vung chup nen so cay cho ca khu vuc chi la uoc tinh.
+    """
+    if mat_do is None or not tmax:
+        return None
+    if tmin <= mat_do <= tmax:
+        return {"hanh_dong": "giu", "so_cay": 0,
+                "noi_dung": "Mật độ đang vừa, chưa cần dặm hay tỉa."}
+
+    dt = dt_khu_vuc or dt_chup
+    if not dt or dt <= 0:
+        return None
+    ca_khu = bool(dt_khu_vuc)
+    thua = mat_do < tmin
+    so = round(((tmin - mat_do) if thua else (mat_do - tmax)) * dt)
+    viec = "trồng dặm" if thua else "tỉa bớt"
+    if so < 1:
+        return {"hanh_dong": "theo_doi", "so_cay": 0,
+                "noi_dung": f"Chỉ hơi {'thưa' if thua else 'dày'}, "
+                            f"chưa cần {viec}. Đo lại lần sau để theo dõi."}
+
+    def so_vn(x):
+        return f"{x:g}".replace(".", ",")
+
+    pham_vi = (f"cả khu vực ({so_vn(dt)} m²)" if ca_khu
+               else f"vùng đã chụp ({so_vn(round(dt, 1))} m²)")
+    nd = f"Nên {viec} khoảng {so} cây cho {pham_vi}."
+    return {"hanh_dong": "dam" if thua else "tia", "so_cay": so,
+            "ca_khu_vuc": ca_khu, "noi_dung": nd}
+
+
 # ---------------------------------------------------------------------------
 # DO CHE PHU
 # ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import '../widgets/dong_lan_do.dart';
 import 'chi_tiet_khu_vuc.dart';
 import 'ket_qua.dart';
 import 'sua_khu_vuc.dart';
+import 'tong_quan_vuon.dart';
 import 'xuat_bao_cao.dart';
 
 /// Tab Dashboard — phần "giám sát phát triển" của đề tài.
@@ -240,6 +241,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           const SizedBox(height: KC.l),
           _tiLeTrangThai(),
         ],
+        if (_ds.isNotEmpty) ...[_nutTongQuanVuon(), const SizedBox(height: KC.l)],
         TieuDeMuc('Các khu vực (${_ds.length})'),
         if (_ds.isEmpty)
           const Padding(
@@ -258,6 +260,52 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           ),
         ..._theoVuon(),
       ];
+
+  /// Thẻ mở màn Tổng quan vườn: mỗi khu vực là một ô màu nhỏ như sơ đồ
+  /// vườn thu gọn, khu cần xử lý đứng trước.
+  Widget _nutTongQuanVuon() {
+    final ds = xepTheoTrangThai(_ds);
+    final can = ds.where((k) => ['thua', 'day'].contains(trangThaiKhu(k))).length;
+    return TheMem(
+      onTap: () async {
+        await Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const ManHinhTongQuanVuon()));
+        if (mounted) taiLai();
+      },
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(
+                child: Text('Tổng quan vườn', style: Chu.tieuDe)),
+            Text('Xem',
+                style: Chu.nhan.copyWith(fontSize: 14.5, color: Mau.laGia)),
+            const Icon(Icons.chevron_right_rounded, color: Mau.laGia),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: ds.take(24).map((k) => Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: mauKhu(trangThaiKhu(k)),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                )).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            can > 0 ? '$can khu cần xử lý' : 'Các khu vực đều ổn',
+            style: Chu.nhan.copyWith(
+                fontSize: 14, color: can > 0 ? Mau.datBazan : Mau.laVua),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Thẻ khu vực gom theo vườn, có tiêu đề tên vườn.
   List<Widget> _theoVuon() {

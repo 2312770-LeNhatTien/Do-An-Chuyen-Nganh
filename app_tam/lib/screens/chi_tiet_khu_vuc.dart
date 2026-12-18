@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/chung.dart';
 import '../widgets/dien_bien.dart';
 import '../widgets/dong_lan_do.dart';
+import '../widgets/goi_y.dart';
 import 'ket_qua.dart';
 import 'sua_khu_vuc.dart';
 import 'xuat_bao_cao.dart';
@@ -217,6 +218,10 @@ class _ManHinhChiTietKhuVucState extends State<ManHinhChiTietKhuVuc> {
                   Mau.theoTrangThai(kv.trangThaiGanNhat!),
                   nen: Mau.nenTrangThai(kv.trangThaiGanNhat!)),
             ]),
+          ],
+          if (kv.goiY != null && kv.goiY!.hanhDong != 'giu') ...[
+            const SizedBox(height: 10),
+            TheGoiY(kv.goiY!),
           ],
               ],
             ),

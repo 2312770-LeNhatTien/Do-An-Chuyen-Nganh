@@ -79,6 +79,8 @@ app.include_router(mo_hinh.router)
 # Tach hai doi tuong thi trang thai khong lan sang nhau.
 model_anh = None
 model_video = None
+model_anh_2lop = None
+model_video_2lop = None
 
 config.THU_MUC_ANH_RA.mkdir(exist_ok=True)
 config.THU_MUC_VIDEO_RA.mkdir(exist_ok=True)
@@ -86,7 +88,7 @@ config.THU_MUC_VIDEO_RA.mkdir(exist_ok=True)
 
 @app.on_event("startup")
 def khoi_dong():
-    global model_anh, model_video
+    global model_anh, model_video, model_anh_2lop, model_video_2lop
     if not config.DUONG_DAN_MODEL.exists():
         raise RuntimeError(
             f"Không tìm thấy mô hình tại {config.DUONG_DAN_MODEL}. "
@@ -94,6 +96,8 @@ def khoi_dong():
         )
     model_anh = dem_cay.nap_mo_hinh()
     model_video = dem_cay.nap_mo_hinh()
+    model_anh_2lop = dem_cay.nap_theo_loai("xa_lach")
+    model_video_2lop = dem_cay.nap_theo_loai("xa_lach")
     mo_hinh.thiet_bi = dem_cay.ten_mo_hinh(model_anh)
     vua_tao = db.khoi_tao(tai_khoan.bam_mat_khau)
     for ten in db.them_loai_cay_cua_mo_hinh(model_anh.names.values()):
@@ -191,6 +195,13 @@ def _tinh_dien_tich(che_do, chieu_cao_cm, dien_tich_nhap):
     return None
 
 
+def _mo_hinh(loai_rau, video=False):
+    """Chon ban 2 lop hay 3 lop theo loai cay cua khu vuc."""
+    if dem_cay.dung_ban_3lop(loai_rau["ma"]):
+        return model_video if video else model_anh
+    return model_video_2lop if video else model_anh_2lop
+
+
 def _khu_vuc_va_loai_rau(khu_vuc_id, chu_id):
     """
     Lan do thuoc khu vuc nao thi lay loai cay (va nguong) cua khu vuc do.
@@ -210,6 +221,14 @@ def _khu_vuc_va_loai_rau(khu_vuc_id, chu_id):
     if lr is None:
         raise HTTPException(400, "Chưa có loại cây nào, quản lý cần thêm trước")
     return None, lr
+
+
+def _loi_goi_y(mat_do, loai_rau, kv_id, dt):
+    """Cau goi y dam / tia de ghi kem vao canh bao."""
+    kv = db.lay_khu_vuc(kv_id) if kv_id else None
+    gy = md.goi_y(mat_do, loai_rau["mat_do_min"], loai_rau["mat_do_max"],
+                  kv["dien_tich"] if kv else None, dt)
+    return gy["noi_dung"] if gy and gy["so_cay"] else ""
 
 
 def _chon_loai_cay(loai_doan, loai_rau, kv_id):
@@ -308,7 +327,7 @@ async def dem_anh(
 
 def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf):
     h, w = anh_bgr.shape[:2]
-    items, polys_tat_ca = dem_cay.dem_tren_anh(model_anh, anh_bgr, conf)
+    items, polys_tat_ca = dem_cay.dem_tren_anh(_mo_hinh(loai_rau), anh_bgr, conf)
     so_cay = len(items)
     loai_rau, nhac = _chon_loai_cay(
         dem_cay.loai_nhieu_nhat([it["lop"] for it in items]), loai_rau, kv_id)
@@ -338,6 +357,7 @@ def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf):
         "do_che_phu": che_phu,
         "trang_thai": dg["trang_thai"],
         "thong_bao": dg["thong_bao"] + nhac,
+        "goi_y": _loi_goi_y(mat_do, loai_rau, kv_id, dt),
         "ghi_chu": (ghi_chu or "").strip(),
         "anh_ket_qua": anh_kq,
         "anh_ban_do": anh_bd,
@@ -397,6 +417,7 @@ def _luu_ket_qua_ca_khu_vuc(ma, nguon, so_cay, thong_tin, khung_tieu_bieu,
         "do_che_phu": thong_tin.get("che_phu_tb"),
         "trang_thai": dg["trang_thai"],
         "thong_bao": thong_bao,
+        "goi_y": _loi_goi_y(mat_do_tb, loai_rau, khu_vuc_id, dt),
         "ghi_chu": (ghi_chu or "").strip(),
         "video": video,
         "khung_tieu_bieu": khung,
@@ -442,7 +463,7 @@ async def dem_video(
 
     try:
         so_cay, thong_tin, khung_tb, dem_moi_khung = await asyncio.to_thread(
-            dem_cay.xu_ly_video, model_video, str(tam), ra, conf, min_frame)
+            dem_cay.xu_ly_video, _mo_hinh(loai_rau, True), str(tam), ra, conf, min_frame)
     finally:
         tam.unlink(missing_ok=True)
 
@@ -560,7 +581,7 @@ async def dem_truc_tiep(ws: WebSocket):
                     break
                 phien = await asyncio.to_thread(
                     truc_tiep.PhienDem, cai_dat["min_frame"],
-                    cai_dat["nguong_tin_cay"])
+                    cai_dat["nguong_tin_cay"], loai_rau["ma"])
                 await ws.send_json({"loai": "san_sang",
                                     "min_frame": phien.min_frame,
                                     "ten_loai_cay": loai_rau["ten"]})
