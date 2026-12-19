@@ -223,6 +223,7 @@ class _ManHinhSuaKhuVucState extends State<ManHinhSuaKhuVuc> {
               trailing: _ngayTrong == null
                   ? const Icon(Icons.chevron_right_rounded)
                   : IconButton(
+                      tooltip: 'Bỏ ngày trồng',
                       icon: const Icon(Icons.clear_rounded),
                       onPressed: () => setState(() => _ngayTrong = null),
                     ),

@@ -134,6 +134,7 @@ class ManHinhLichSuState extends State<ManHinhLichSu> {
                   suffixIcon: _tim.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'Xoá ô tìm',
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () {
                             _oTim.clear();

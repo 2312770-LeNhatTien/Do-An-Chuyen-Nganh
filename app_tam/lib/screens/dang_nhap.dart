@@ -387,6 +387,7 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
             'Mật khẩu',
             icon: Icons.lock_rounded,
             cuoi: IconButton(
+              tooltip: _anMatKhau ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
               icon: Icon(
                   _anMatKhau
                       ? Icons.visibility_rounded

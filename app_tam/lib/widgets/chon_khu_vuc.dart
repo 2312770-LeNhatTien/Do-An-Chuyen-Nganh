@@ -235,6 +235,7 @@ class _OTimKiemState extends State<OTimKiem> {
           suffixIcon: _o.text.isEmpty
               ? null
               : IconButton(
+                  tooltip: 'Xoá ô tìm',
                   icon: const Icon(Icons.close_rounded, color: Mau.chuNhat),
                   onPressed: () {
                     _o.clear();

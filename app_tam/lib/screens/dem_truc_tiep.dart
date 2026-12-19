@@ -71,6 +71,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   int _guiLuc = 0;
   static const _toiDaDangCho = 2;
   Completer<Map<String, dynamic>>? _choKetQua;
+  bool _daMatKetNoi = false; // kênh đã đóng thì bấm Dừng không chờ nữa
 
   @override
   void initState() {
@@ -158,6 +159,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       final cd = await CaiDat.doc();
       final kenh = WebSocketChannel.connect(ApiService.diaChiTrucTiep());
       _kenh = kenh;
+      _daMatKetNoi = false;
       await kenh.ready.timeout(const Duration(seconds: 6));
 
       _choSanSang = Completer<void>();
@@ -274,6 +276,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   }
 
   void _matKetNoi() {
+    _daMatKetNoi = true;
     _xongKhung();
     if (!(_choSanSang?.isCompleted ?? true)) {
       _choSanSang!.completeError('Máy chủ đóng kết nối');
@@ -398,7 +401,12 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
     _dongHo.stop();
 
     _choKetQua = Completer<Map<String, dynamic>>();
-    _kenh?.sink.add(jsonEncode({'lenh': 'ket_thuc'}));
+    if (_daMatKetNoi || _kenh == null) {
+      // Mất mạng trước khi bấm Dừng: báo lỗi ngay, không treo 3 phút.
+      _choKetQua!.completeError('Mất kết nối trước khi nhận kết quả');
+    } else {
+      _kenh!.sink.add(jsonEncode({'lenh': 'ket_thuc'}));
+    }
 
     try {
       // Máy chủ còn phải dựng lại video từ các khung đã nhận.
