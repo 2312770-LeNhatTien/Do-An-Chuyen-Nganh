@@ -30,6 +30,7 @@ def lich_su(khu_vuc_id: int | None = None, gioi_han: int = 100,
             tu_ngay: str | None = None, den_ngay: str | None = None,
             nguon: str | None = None, vuon_id: int | None = None,
             nd=Depends(nguoi_dung_hien_tai)):
+    gioi_han = max(1, min(gioi_han, 1000))     # chan gioi_han am hoac qua lon
     return db.lay_lich_su(nd["id"], khu_vuc_id, gioi_han, tu_ngay, den_ngay,
                           nguon, vuon_id)
 
@@ -126,7 +127,7 @@ def xuat_bao_cao(khu_vuc_id: int | None = None,
             r["ten_loai_rau"] or r["loai_rau"],
             TEN_NGUON.get(r["nguon"], r["nguon"]),
             r["nguoi_do"] or "",
-            r["so_cay"], r["dien_tich"] or "", r["mat_do"] or "",
+            r["so_cay"], r["dien_tich"] or "", "" if r["mat_do"] is None else r["mat_do"],
             r["do_che_phu"] if r["do_che_phu"] is not None else "",
             TEN_TRANG_THAI.get(r["trang_thai"], r["trang_thai"]),
             r["ghi_chu"] or "",
@@ -148,7 +149,7 @@ def bao_cao_tom_tat(khu_vuc_id: int | None = None,
     if not ds:
         return {"noi_dung": "Chưa có lần đo nào."}
 
-    co_mat_do = [r["mat_do"] for r in ds if r["mat_do"]]
+    co_mat_do = [r["mat_do"] for r in ds if r["mat_do"] is not None]
     co_che_phu = [r["do_che_phu"] for r in ds if r["do_che_phu"] is not None]
     dem = {k: sum(1 for r in ds if r["trang_thai"] == k)
            for k in ("dat", "day", "thua")}
@@ -171,7 +172,7 @@ def bao_cao_tom_tat(khu_vuc_id: int | None = None,
 
     for r in ds[:40]:
         t = r["thoi_diem"].replace("T", " ")[:16]
-        md_txt = f"{r['mat_do']:.0f} cây/m²" if r["mat_do"] else "—"
+        md_txt = f"{r['mat_do']:.0f} cây/m²" if r["mat_do"] is not None else "—"
         dong.append(f"{t} · {r['ten_khu_vuc'] or 'Không thuộc khu vực'} · "
                     f"{r['so_cay']} cây · {md_txt} · "
                     f"{TEN_TRANG_THAI.get(r['trang_thai'], '')}")
@@ -193,10 +194,15 @@ def _du_lieu_bao_cao(chu_id, khu_vuc_id, tu_ngay, den_ngay, noi_dung):
     ds = db.lay_lich_su(chu_id, khu_vuc_id, 100000, tu_ngay or None,
                         den_ngay or None)
     nd = [x for x in (noi_dung or "").split(",") if x in bao_cao.NOI_DUNG]
+    try:
+        tu = date.fromisoformat(tu_ngay) if tu_ngay else None
+        den = date.fromisoformat(den_ngay) if den_ngay else None
+    except ValueError:
+        raise HTTPException(400, "Ngày không hợp lệ, dùng dạng năm-tháng-ngày")
     if tu_ngay and den_ngay:
-        khoang = f"Từ {date.fromisoformat(tu_ngay):%d/%m/%Y} đến {date.fromisoformat(den_ngay):%d/%m/%Y}"
+        khoang = f"Từ {tu:%d/%m/%Y} đến {den:%d/%m/%Y}"
     elif tu_ngay:
-        khoang = f"Từ {date.fromisoformat(tu_ngay):%d/%m/%Y} đến nay"
+        khoang = f"Từ {tu:%d/%m/%Y} đến nay"
     else:
         khoang = "Toàn bộ thời gian"
     return kv, lr, ds, nd or list(bao_cao.NOI_DUNG), khoang

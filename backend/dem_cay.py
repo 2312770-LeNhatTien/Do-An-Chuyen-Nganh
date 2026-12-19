@@ -16,6 +16,16 @@ import mat_do as md
 import ve_ket_qua as ve
 
 
+# Moi doi tuong mo hinh chi cho mot luong dung mot luc. Hai yeu cau cung
+# goi predict/track tren mot mo hinh se lan trang thai cua nhau (dem sai,
+# hoac OpenCV bao loi va may chu tra ve 500).
+_khoa = {}
+
+
+def khoa_mo_hinh(model):
+    return _khoa.setdefault(id(model), threading.Lock())
+
+
 # ---------------------------------------------------------------------------
 # NAP MO HINH
 # ---------------------------------------------------------------------------
@@ -191,7 +201,8 @@ def dem_tren_anh(model, anh_bgr, conf=None):
     """
     conf = conf or config.CONF_MIN
     h, w = anh_bgr.shape[:2]
-    kq = model.predict(anh_bgr, conf=conf, imgsz=co_anh(h, w), verbose=False)[0]
+    with khoa_mo_hinh(model):
+        kq = model.predict(anh_bgr, conf=conf, imgsz=co_anh(h, w), verbose=False)[0]
 
     items, polys_tat_ca = [], []
     if kq.masks is not None:
@@ -271,8 +282,14 @@ def _doc_video(cap, buoc, hang, dung, xoay=None):
     _dat(hang, None, dung)
 
 
-def xu_ly_video(model, duong_dan_video, duong_dan_ra=None,
-                conf=None, min_frame=None):
+def xu_ly_video(model, *ts, **k):
+    """Xem _xu_ly_video. Khoa mo hinh trong luc xu ly ca video."""
+    with khoa_mo_hinh(model):
+        return _xu_ly_video(model, *ts, **k)
+
+
+def _xu_ly_video(model, duong_dan_video, duong_dan_ra=None,
+                 conf=None, min_frame=None):
     """
     Dem cay tren video bang tracking, dong thoi xuat video co to mask.
 

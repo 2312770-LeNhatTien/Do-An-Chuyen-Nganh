@@ -57,6 +57,7 @@ SO_KHUNG_LUU_TOI_DA = 1500
 
 # --- Gioi han du lieu dau vao ---
 ANH_TOI_DA_MB = 20          # anh tai len
+ANH_TOI_DA_DIEM = 64_000_000  # so diem anh toi da (~64 MP), chan anh 'bom giai nen'
 VIDEO_TOI_DA_MB = 300       # video tai len
 KHUNG_TOI_DA_MB = 2         # mot khung hinh khi dem truc tiep
 CANH_ANH_TOI_DA = 2048      # anh lon hon thi thu nho truoc khi xu ly

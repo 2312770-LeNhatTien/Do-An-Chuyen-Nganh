@@ -10,6 +10,7 @@ di kem trong thu muc fonts/ nen chu tieng Viet hien dung tren moi may.
 import csv
 import io
 import zipfile
+from xml.sax.saxutils import escape
 from datetime import date, datetime
 from pathlib import Path
 
@@ -47,7 +48,7 @@ KEM = colors.HexColor("#F7F3EA")
 DAT = colors.HexColor("#C4704F")
 CHU_NHAT = colors.HexColor("#6E6A60")
 VIEN = colors.HexColor("#E6E0D2")
-MAU_HEX = {"dat": "#5E8C3A", "day": "#C4704F", "thua": "#D9A23B", "chua_ro": "#6E6A60"}
+MAU_HEX = {"dat": "#5E8C3A", "day": "#D63A2B", "thua": "#B58900", "chua_ro": "#6E6A60"}
 
 
 # ---------------------------------------------------------------------------
@@ -237,7 +238,7 @@ def _bang_khu_vuc(ds, rong, PHU, O):
     hang = [[Paragraph(h, _kieu("h2", "BVP-SB", 9, colors.white)) for h in
              ("Vườn · khu vực", "Loại cây", "Số lần đo", "Mật độ gần nhất", "Tình trạng")]]
     for k, r in gan_nhat.items():
-        hang.append([Paragraph(x, O) for x in (
+        hang.append([Paragraph(escape(x), O) for x in (
             k, r["ten_loai_rau"] or "", str(so_lan[k]),
             f"{_so(r['mat_do'])} cây/m²" if r["mat_do"] is not None else "—",
             TEN_TRANG_THAI.get(r["trang_thai"], ""))])
@@ -280,7 +281,7 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
         thong_tin.append(("Loại cây", f"{loai_rau['ten']} — mật độ phù hợp "
                           f"{_so(loai_rau['mat_do_min'], 0)}–{_so(loai_rau['mat_do_max'], 0)} cây/m²"))
     thong_tin.append(("Người lập", f"{nguoi_lap} · {datetime.now():%d/%m/%Y %H:%M}"))
-    bang = Table([[Paragraph(a, PHU), Paragraph(b, THAN)] for a, b in thong_tin],
+    bang = Table([[Paragraph(a, PHU), Paragraph(escape(b), THAN)] for a, b in thong_tin],
                  colWidths=[rong * 0.24, rong * 0.76])
     bang.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                               ("TOPPADDING", (0, 0), (-1, -1), 2),
@@ -298,7 +299,7 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
     cuoi = ds[0]
     md_cuoi = (f"{_so(tt['mat_do_cuoi'])} cây/m²" if tt["mat_do_cuoi"] is not None
                else "chưa có mật độ")
-    noi = (f"<b>Lần đo gần nhất</b> ({_ngay(tt['den']):%d/%m/%Y}, {_ten_khu_vuc(cuoi)}): "
+    noi = (f"<b>Lần đo gần nhất</b> ({_ngay(tt['den']):%d/%m/%Y}, {escape(_ten_khu_vuc(cuoi))}): "
            f"đếm được <b>{tt['so_cay_cuoi']} cây</b>, mật độ <b>{md_cuoi}</b> — "
            f"<b>{TEN_TRANG_THAI.get(ttc, '')}</b>. {LOI_KHUYEN.get(ttc, '')}")
     xu = _xu_huong(ds) if khu_vuc else ""
@@ -373,7 +374,7 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
             nho.seek(0)
             cw = rong / 2 - 6
             ch = min(cw * h / w, 92 * mm)
-            o.append([Image(nho, width=ch * w / h, height=ch), Paragraph(chu, PHU)])
+            o.append([Image(nho, width=ch * w / h, height=ch), Paragraph(escape(chu), PHU)])
         if not o:
             return
         hang = []
@@ -413,7 +414,7 @@ def tao_pdf(ds, khu_vuc, loai_rau, noi_dung, nguoi_lap, khoang):
                "Cây/m²", "Che phủ", "Tình trạng"]
         hang = [[Paragraph(h, _kieu("h", "BVP-SB", 8.5, colors.white)) for h in dau]]
         for r in ds:
-            hang.append([Paragraph(x, O) for x in (
+            hang.append([Paragraph(escape(x), O) for x in (
                 f"{_ngay(r['thoi_diem']):%d/%m/%Y %H:%M}",
                 _ten_khu_vuc(r), r.get("ghi_chu") or "",
                 TEN_NGUON.get(r["nguon"], ""), str(r["so_cay"]), _so(r["mat_do"]),
@@ -474,7 +475,7 @@ def tao_csv(ds):
             r["ten_loai_rau"] or r["loai_rau"],
             TEN_NGUON.get(r["nguon"], r["nguon"]),
             r["nguoi_do"] or "",
-            r["so_cay"], r["dien_tich"] or "", r["mat_do"] or "",
+            r["so_cay"], r["dien_tich"] or "", "" if r["mat_do"] is None else r["mat_do"],
             r["do_che_phu"] if r["do_che_phu"] is not None else "",
             TEN_TRANG_THAI.get(r["trang_thai"], r["trang_thai"]),
             r["ghi_chu"] or "",
