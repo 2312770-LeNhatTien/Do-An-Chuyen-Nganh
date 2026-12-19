@@ -21,7 +21,7 @@ import json
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import config
 from mat_do import goi_y
@@ -840,3 +840,42 @@ def thong_ke_chung(chu_id):
         return {k: (v if v is not None else 0) if k not in
                 ("mat_do_tb", "che_phu_tb", "mat_do_cao", "mat_do_thap") else v
                 for k, v in dict(r).items()}
+
+
+# ---------------------------------------------------------------------------
+# TONG QUAN CA HE THONG (trang web quan tri)
+# ---------------------------------------------------------------------------
+
+def tong_quan_he_thong(so_ngay=14):
+    """So lieu cua tat ca nguoi dung, chi trang quan tri moi goi."""
+    tu = (datetime.now().date() - timedelta(days=so_ngay - 1)).isoformat()
+    with ket_noi() as c:
+        d = dict(c.execute("""
+            SELECT (SELECT COUNT(*) FROM nguoi_dung)                         AS so_nguoi_dung,
+                   (SELECT COUNT(*) FROM nguoi_dung WHERE vai_tro = 'quan_ly') AS so_quan_ly,
+                   (SELECT COUNT(*) FROM nguoi_dung WHERE dang_hoat_dong = 0)  AS so_bi_khoa,
+                   (SELECT COUNT(*) FROM vuon)                               AS so_vuon,
+                   (SELECT COUNT(*) FROM khu_vuc)                            AS so_khu_vuc,
+                   (SELECT COUNT(*) FROM lan_do)                             AS so_lan_do,
+                   (SELECT COUNT(*) FROM canh_bao WHERE da_xem = 0)          AS canh_bao_chua_xem
+        """).fetchone())
+        tt = dict(c.execute("SELECT trang_thai, COUNT(*) FROM lan_do "
+                            "GROUP BY trang_thai").fetchall())
+        ngay = dict(c.execute("SELECT substr(thoi_diem, 1, 10), COUNT(*) FROM lan_do "
+                              "WHERE thoi_diem >= ? GROUP BY 1", (tu,)).fetchall())
+        gan = c.execute("""
+            SELECT ld.id, ld.thoi_diem, ld.nguon, ld.so_cay, ld.mat_do, ld.trang_thai,
+                   nd.ho_ten AS nguoi_do, kv.ten AS ten_khu_vuc, v.ten AS ten_vuon,
+                   lr.ten AS ten_loai_rau
+            FROM lan_do ld
+            LEFT JOIN nguoi_dung nd ON nd.id = ld.nguoi_do_id
+            LEFT JOIN khu_vuc kv    ON kv.id = ld.khu_vuc_id
+            LEFT JOIN vuon v        ON v.id = kv.vuon_id
+            LEFT JOIN loai_rau lr   ON lr.ma = ld.loai_rau
+            ORDER BY ld.thoi_diem DESC, ld.id DESC LIMIT 10""").fetchall()
+    cac_ngay = [(datetime.fromisoformat(tu) + timedelta(days=i)).date().isoformat()
+                for i in range(so_ngay)]
+    d["trang_thai"] = {k: tt.get(k, 0) for k in ("thua", "dat", "day", "chua_ro")}
+    d["theo_ngay"] = [{"ngay": n, "so_lan": ngay.get(n, 0)} for n in cac_ngay]
+    d["lan_do_gan_day"] = [dict(x) for x in gan]
+    return d

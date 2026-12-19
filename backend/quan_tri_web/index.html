@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'">
+<title>Quản trị · Đếm cây</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="quan_tri.css">
+</head>
+<body>
+
+<!-- Dang nhap -->
+<main id="man-dang-nhap" class="dang-nhap">
+  <form id="form-dang-nhap" class="the-dang-nhap" novalidate>
+    <div class="logo" aria-hidden="true"></div>
+    <h1>Quản trị hệ thống</h1>
+    <p class="phu">Ứng dụng đếm cây và giám sát mật độ</p>
+    <label>Tên đăng nhập
+      <input name="ten" autocomplete="username" required>
+    </label>
+    <label>Mật khẩu
+      <input name="mk" type="password" autocomplete="current-password" required>
+    </label>
+    <p id="loi-dang-nhap" class="loi" role="alert"></p>
+    <button class="nut chinh" type="submit">Đăng nhập</button>
+    <p class="phu nho">Chỉ tài khoản quản lý mới vào được trang này.</p>
+  </form>
+</main>
+
+<!-- Khung chinh -->
+<div id="man-chinh" class="khung" hidden>
+  <aside class="thanh-ben">
+    <div class="ten-app"><span class="logo nho-logo" aria-hidden="true"></span>Quản trị</div>
+    <nav aria-label="Mục quản trị">
+      <a href="#tong-quan" data-trang="tong-quan">Tổng quan</a>
+      <a href="#nguoi-dung" data-trang="nguoi-dung">Người dùng</a>
+      <a href="#loai-cay" data-trang="loai-cay">Loại cây</a>
+    </nav>
+    <div class="toi">
+      <span id="ten-toi"></span>
+      <button id="nut-dang-xuat" class="nut nhat" type="button">Đăng xuất</button>
+    </div>
+  </aside>
+  <main id="noi-dung" class="noi-dung" tabindex="-1"></main>
+</div>
+
+<dialog id="hop-thoai"></dialog>
+<div id="thong-bao" class="thong-bao" role="status" aria-live="polite"></div>
+
+<script src="quan_tri.js"></script>
+</body>
+</html>

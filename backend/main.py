@@ -25,16 +25,21 @@ CAU TRUC
 =============================================================================
 """
 import asyncio
+import io
+import os
 import json
 import uuid
 from pathlib import Path
 
-import cv2
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(64_000_000))
+import cv2  # noqa: E402
 import numpy as np
 from fastapi import (Depends, FastAPI, File, Form, HTTPException, UploadFile,
                      WebSocket, WebSocketDisconnect)
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
 
 import config
 import danh_muc
@@ -43,6 +48,7 @@ import dem_cay
 import luu_tep
 import mat_do as md
 import mo_hinh
+import quan_tri
 import tai_khoan
 import thong_ke
 import truc_tiep
@@ -63,10 +69,33 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+
+@app.middleware("http")
+async def chan_som(request, call_next):
+    # Tai tep len: kiem tra dang nhap va kich thuoc TRUOC khi doc than yeu cau,
+    # khong thi ai cung gui duoc tep rat lon lam day bo nho may chu.
+    if "multipart" in request.headers.get("content-type", ""):
+        try:
+            nguoi_dung_hien_tai(request.headers.get("authorization"),
+                                request.query_params.get("token"))
+        except HTTPException as e:
+            return JSONResponse({"detail": e.detail}, e.status_code)
+        dai = request.headers.get("content-length", "")
+        if dai.isdigit() and int(dai) > (config.VIDEO_TOI_DA_MB + 1) * 1024 * 1024:
+            return JSONResponse({"detail": f"Tệp quá lớn, tối đa {config.VIDEO_TOI_DA_MB} MB"}, 413)
+    tl = await call_next(request)
+    if request.url.path.startswith("/quan-tri"):
+        tl.headers["X-Frame-Options"] = "DENY"
+        tl.headers["X-Content-Type-Options"] = "nosniff"
+    return tl
+
+
 app.include_router(tai_khoan.router)
 app.include_router(danh_muc.router)
 app.include_router(thong_ke.router)
 app.include_router(mo_hinh.router)
+app.include_router(quan_tri.router)
 
 # Hai doi tuong mo hinh rieng cho anh va video.
 #
@@ -119,12 +148,26 @@ app.mount("/video", StaticFiles(directory=str(config.THU_MUC_VIDEO_RA)),
 app.mount("/anh", StaticFiles(directory=str(config.THU_MUC_ANH_RA)),
           name="anh")
 
+# Trang web quan tri: http://<ip>:8000/quan-tri (chi tai khoan quan ly dang nhap duoc)
+app.mount("/quan-tri/phong", StaticFiles(directory=str(Path(__file__).parent / "fonts")),
+          name="phong_quan_tri")
+app.mount("/quan-tri", StaticFiles(directory=str(Path(__file__).parent / "quan_tri_web"),
+                                   html=True), name="quan_tri")
+
 
 # ---------------------------------------------------------------------------
 # TIEN ICH
 # ---------------------------------------------------------------------------
 
 def _doc_anh(du_lieu: bytes):
+    # Xem kich thuoc truoc (chi doc phan dau tep) de chan anh qua nhieu diem anh.
+    try:
+        with Image.open(io.BytesIO(du_lieu)) as a:
+            rong, cao = a.size
+    except Exception:
+        rong = cao = 0
+    if rong * cao > config.ANH_TOI_DA_DIEM:
+        raise HTTPException(413, "Ảnh quá lớn, hãy chụp ở độ phân giải thấp hơn")
     try:
         return truc_tiep.doc_jpeg(du_lieu)     # co xu ly huong xoay EXIF
     except Exception:
@@ -257,12 +300,14 @@ def thu_nho(ten_tep: str, rong: int = 240):
     rong = max(64, min(rong, 800))
     ten = Path(ten_tep).name                       # chan duong dan ../
     goc = config.THU_MUC_ANH_RA / ten
-    if not goc.exists():
+    if not goc.is_file():
         raise HTTPException(404, "Không có ảnh")
     nho = config.THU_MUC_ANH_RA / "_nho" / f"{rong}_{ten}"
     if not nho.exists():
         nho.parent.mkdir(exist_ok=True)
         anh = cv2.imread(str(goc))
+        if anh is None:
+            raise HTTPException(404, "Không đọc được ảnh")
         h, w = anh.shape[:2]
         f = rong / max(h, w)
         if f < 1:
