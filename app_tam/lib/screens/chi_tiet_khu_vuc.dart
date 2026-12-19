@@ -215,7 +215,7 @@ class _ManHinhChiTietKhuVucState extends State<ManHinhChiTietKhuVuc> {
             Row(children: [
               const Text('Lần đo gần nhất: ', style: Chu.phu),
               NhanMau(Mau.nhanTrangThai(kv.trangThaiGanNhat!),
-                  Mau.theoTrangThai(kv.trangThaiGanNhat!),
+                  Mau.chuTrangThai(kv.trangThaiGanNhat!),
                   nen: Mau.nenTrangThai(kv.trangThaiGanNhat!)),
             ]),
           ],

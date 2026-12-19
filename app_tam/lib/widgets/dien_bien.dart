@@ -79,7 +79,7 @@ Widget bieuDoMatDo(KhuVuc kv, List<NgayDo> ngay,
         .map((d) => DiemBieuDo(
               d.x,
               d.matDo!,
-              Mau.theoTrangThai(d.trangThai),
+              Mau.toTrangThai(d.trangThai),
               noiBat: d.trangThai == 'thua' || d.trangThai == 'day',
             ))
         .toList(),

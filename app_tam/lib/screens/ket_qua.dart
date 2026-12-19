@@ -135,7 +135,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
   @override
   Widget build(BuildContext context) {
     final kq = _kq;
-    final mau = Mau.theoTrangThai(kq.trangThai);
+    final mau = Mau.dauTrangThai(kq.trangThai);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: mau),
@@ -243,6 +243,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                 ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
+                tooltip: 'Đóng',
                 icon: const Icon(Icons.close_rounded,
                     color: Colors.white, size: 29),
               ),
@@ -644,7 +645,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                               .clamp(4.0, bc.maxWidth),
                           height: 14,
                           decoration: BoxDecoration(
-                            color: Mau.theoTrangThai(tt),
+                            color: Mau.toTrangThai(tt),
                             borderRadius: BorderRadius.circular(7),
                           ),
                         ),

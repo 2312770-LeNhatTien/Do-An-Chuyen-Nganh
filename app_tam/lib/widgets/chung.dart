@@ -173,7 +173,7 @@ class NhanTrangThai extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NhanMau(
         Mau.nhanNgan(trangThai),
-        Mau.theoTrangThai(trangThai),
+        Mau.chuTrangThai(trangThai),
         nen: Mau.nenTrangThai(trangThai),
       );
 }

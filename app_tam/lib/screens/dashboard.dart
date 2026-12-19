@@ -453,13 +453,11 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
               child: Row(
                 children: [
                   if (dat > 0)
-                    Expanded(
-                        flex: dat,
-                        child: Container(color: Mau.theoTrangThai('dat'))),
-                  if (day > 0)
-                    Expanded(flex: day, child: Container(color: Mau.datBazan)),
+                    Expanded(flex: dat, child: Container(color: Mau.toTrangThai('dat'))),
                   if (thua > 0)
-                    Expanded(flex: thua, child: Container(color: Mau.datKho)),
+                    Expanded(flex: thua, child: Container(color: Mau.toTrangThai('thua'))),
+                  if (day > 0)
+                    Expanded(flex: day, child: Container(color: Mau.toTrangThai('day'))),
                 ],
               ),
             ),
@@ -468,8 +466,8 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           Row(
             children: [
               _oTiLe('dat', dat, tong),
-              _oTiLe('day', day, tong),
               _oTiLe('thua', thua, tong),
+              _oTiLe('day', day, tong),
             ],
           ),
         ],
@@ -486,7 +484,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                    color: Mau.theoTrangThai(tt),
+                    color: Mau.toTrangThai(tt),
                     borderRadius: BorderRadius.circular(3)),
               ),
               const SizedBox(width: 6),

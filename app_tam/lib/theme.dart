@@ -13,9 +13,15 @@ class Mau {
   static const laNhat = Color(0xFFDDE8C9); // xanh bơ rất nhạt (nền nhấn)
 
   // --- đất ---
-  static const datBazan = Color(0xFFC4704F); // terracotta — trồng dày
-  static const datKho = Color(0xFFD9A23B); // vàng đất — trồng thưa
+  static const datBazan = Color(0xFFC4704F); // terracotta — nút xoá, cảnh báo
+  static const datKho = Color(0xFFD9A23B); // vàng đất — mẹo, lưu ý
   static const terracottaNhat = Color(0xFFF3DED3);
+
+  // --- trạng thái mật độ: đỏ và vàng tươi cho khỏi lẫn nhau ---
+  static const doTuoi = Color(0xFFD63A2B); // trồng dày
+  static const vangTuoi = Color(0xFFF2C200); // trồng thưa (tô khối, chấm)
+  static const vangChu = Color(0xFFB58900); // trồng thưa (chữ, icon)
+  static const vangDam = Color(0xFF8A6A00); // nền đầu màn kết quả, chữ nhãn
 
   // --- nền và chữ ---
   static const nen = Color(0xFFF7F3EA); // trắng kem
@@ -31,16 +37,32 @@ class Mau {
 
   static Color theoTrangThai(String tt) => switch (tt) {
         'dat' => const Color(0xFF5E8C3A),
-        'day' => datBazan,
-        'thua' => datKho,
+        'day' => doTuoi,
+        'thua' => vangChu,
         _ => chuNhat,
       };
+
+  /// Màu chữ đậm trên nền nhạt (nhãn viên thuốc), đủ tương phản khi ra nắng.
+  static Color chuTrangThai(String tt) => switch (tt) {
+        'dat' => const Color(0xFF46692C),
+        'day' => const Color(0xFFB3261E),
+        'thua' => vangDam,
+        _ => chuNhat,
+      };
+
+  /// Màu khối đầu màn kết quả (chữ trắng nằm trên).
+  static Color dauTrangThai(String tt) =>
+      tt == 'thua' ? vangDam : theoTrangThai(tt);
+
+  /// Màu tô cho thanh, chấm, điểm biểu đồ (vàng tươi hơn màu chữ).
+  static Color toTrangThai(String tt) =>
+      tt == 'thua' ? vangTuoi : theoTrangThai(tt);
 
   /// Nền nhạt cùng tông với màu trạng thái, dùng cho nhãn viên thuốc.
   static Color nenTrangThai(String tt) => switch (tt) {
         'dat' => const Color(0xFFE3EDD3),
-        'day' => terracottaNhat,
-        'thua' => const Color(0xFFF6E9C8),
+        'day' => const Color(0xFFF9DCD8),
+        'thua' => const Color(0xFFFCF0C2),
         _ => nenPhu,
       };
 

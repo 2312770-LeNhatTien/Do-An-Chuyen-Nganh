@@ -543,7 +543,7 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
                           children: [
                             for (final tt in ['dat', 'day', 'thua']) ...[
                               NhanMau('${Mau.nhanNgan(tt)} ${dem[tt] ?? 0}',
-                                  Mau.theoTrangThai(tt),
+                                  Mau.chuTrangThai(tt),
                                   nen: Mau.nenTrangThai(tt)),
                               const SizedBox(width: 8),
                             ],

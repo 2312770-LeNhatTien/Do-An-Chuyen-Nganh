@@ -4,7 +4,7 @@ import '../api.dart';
 import '../theme.dart';
 
 /// Khung gợi ý việc cần làm: trồng dặm, tỉa bớt bao nhiêu cây.
-/// nenToi = true khi đặt trên nền xanh đậm (đầu màn kết quả).
+/// nenToi = true khi đặt trên khối màu đầu màn kết quả (chữ trắng).
 class TheGoiY extends StatelessWidget {
   final GoiY g;
   final bool nenToi;

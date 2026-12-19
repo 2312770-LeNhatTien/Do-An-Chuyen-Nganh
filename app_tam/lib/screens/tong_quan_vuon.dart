@@ -314,7 +314,9 @@ class _ManHinhTongQuanVuonState extends State<ManHinhTongQuanVuon> {
           Container(
               width: 8,
               height: 8,
-              decoration: BoxDecoration(color: mau, shape: BoxShape.circle)),
+              decoration: BoxDecoration(
+                  color: tt == 'thua' ? Mau.vangTuoi : mau,
+                  shape: BoxShape.circle)),
           const SizedBox(width: 6),
           Text(tt == 'chua_do' ? 'Chưa đo' : Mau.nhanNgan(tt),
               style: Chu.nhan.copyWith(fontSize: 12.5, color: Mau.chu)),
