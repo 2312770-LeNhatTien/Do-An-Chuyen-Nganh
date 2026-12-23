@@ -732,6 +732,14 @@ def lay_lan_do(lan_do_id, chu_id=None):
     return _doc_lan_do(r)
 
 
+def lan_do_theo_ma(ma_phien, nguoi_do_id):
+    """Tim lan do theo ma (app gui kem khi dong bo lan do offline)."""
+    with ket_noi() as c:
+        r = c.execute(SQL_LAN_DO + " WHERE ld.ma_phien = ? AND ld.nguoi_do_id = ?",
+                      (ma_phien, nguoi_do_id)).fetchone()
+    return _doc_lan_do(r) if r else None
+
+
 def sua_lan_do(lan_do_id, khu_vuc_id, ghi_chu):
     """Doi khu vuc va ghi chu cua lan do (vd ghi 'Luong 1 - giua')."""
     with ket_noi() as c:

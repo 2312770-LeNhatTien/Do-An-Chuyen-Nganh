@@ -196,5 +196,73 @@ class TestBaoCao(unittest.TestCase):
         self.assertIn("0 cây/m²", txt)
 
 
+class TestDongBo(CsdlTam):
+    """Lan do offline gui len khi co mang: dung ma rieng de khong luu trung."""
+
+    def _luu(self, ma):
+        return db.luu_lan_do({"ma_phien": ma, "thoi_diem": "2026-12-20T08:00:00",
+                              "nguoi_do_id": 1, "loai_rau": "xa_lach", "nguon": "anh",
+                              "so_cay": 5, "trang_thai": "chua_ro"})
+
+    def test_tim_lai_lan_do_theo_ma(self):
+        i = self._luu("a1b2c3d4e5f6")
+        self.assertEqual(main._lan_do_da_gui("a1b2c3d4e5f6", 1)["id"], i)
+        self.assertIsNone(main._lan_do_da_gui("a1b2c3d4e5f6", 2))   # nguoi khac
+        self.assertIsNone(main._lan_do_da_gui("", 1))
+
+    def test_ma_phien_sai_dinh_dang_bi_400(self):
+        for ma in ("../../x", "ABC", "a1b2c3d4e5f6a1b2c3"):
+            with self.assertRaises(HTTPException) as cm:
+                main._kiem_tra_ma_phien(ma)
+            self.assertEqual(cm.exception.status_code, 400)
+        self.assertEqual(main._kiem_tra_ma_phien("a1b2c3d4e5f6"), "a1b2c3d4e5f6")
+        self.assertIsNone(main._kiem_tra_ma_phien(""))
+
+    def test_luu_ca_khu_vuc_dung_gio_chup(self):
+        """Video offline gui len luu dung gio quay, khong phai gio gui."""
+        import mat_do
+        lr = db.lay_loai_rau("xa_lach")
+        tt = {"trung_binh_moi_khung": 2.0, "loai_cay": None}
+        orig = mat_do.mat_do_theo_doan
+        mat_do.mat_do_theo_doan = lambda *a, **k: []
+        try:
+            kq = main._luu_ket_qua_ca_khu_vuc(
+                "a1b2c3d4e5f6", "video", 4, tt, [], [2, 2], None,
+                nguoi_do_id=1, khu_vuc_id=None, loai_rau=lr,
+                luc_chup="2026-12-19T07:30:00")
+        finally:
+            mat_do.mat_do_theo_doan = orig
+        self.assertEqual(kq["thoi_diem"], "2026-12-19T07:30:00")
+        self.assertEqual(main._lan_do_da_gui("a1b2c3d4e5f6", 1)["id"], kq["id"])
+
+    def test_luu_ket_qua_dem_truc_tiep_offline(self):
+        """Dem truc tiep offline: app gui so lieu, may chu tu danh gia nguong."""
+        kq = main._luu_truc_tiep_offline(
+            ma="b1b2c3d4e5f6", luc_chup=None, so_cay=40, trung_binh=8.0,
+            loai_cay="xa_lach", khu_vuc_id="", anh_bgr=None, nguoi_do_id=1,
+            che_do_dien_tich="nhap_tay", chieu_cao_nguoi_cm=165, dien_tich_m2=0.5)
+        self.assertEqual(kq["nguon"], "truc_tiep")
+        self.assertEqual(kq["so_cay"], 40)
+        self.assertEqual(kq["mat_do"], 16.0)          # 8 cay moi khung / 0,5 m2
+        self.assertTrue(kq["chi_tiet"]["dem_tren_dien_thoai"])
+        self.assertIn(kq["trang_thai"], ("thua", "dat", "day"))
+
+    def test_so_lieu_truc_tiep_offline_sai_bi_400(self):
+        for so_cay, tb in ((-1, 1.0), (10, -2.0), (100000, 1.0)):
+            with self.assertRaises(HTTPException) as cm:
+                main._kiem_tra_so_lieu_offline(so_cay, tb)
+            self.assertEqual(cm.exception.status_code, 400)
+
+    def test_thoi_diem_chup(self):
+        from datetime import datetime, timedelta
+        hom_qua = (datetime.now() - timedelta(days=1)).isoformat(timespec="seconds")
+        self.assertEqual(main._kiem_tra_thoi_diem(hom_qua), hom_qua)
+        self.assertIsNone(main._kiem_tra_thoi_diem(""))
+        mai = (datetime.now() + timedelta(days=1)).isoformat(timespec="seconds")
+        for sai in ("hom qua", mai, "2020-01-01T00:00:00"):
+            with self.assertRaises(HTTPException):
+                main._kiem_tra_thoi_diem(sai)
+
+
 if __name__ == "__main__":
     unittest.main()

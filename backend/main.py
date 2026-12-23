@@ -26,9 +26,11 @@ CAU TRUC
 """
 import asyncio
 import io
+import re
 import os
 import json
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(64_000_000))
@@ -353,9 +355,20 @@ async def dem_anh(
     dien_tich_m2: float = Form(0.0),
     nguong_tin_cay: float = Form(0.0),
     ghi_chu: str = Form(""),
+    ma_phien: str = Form(""),
+    thoi_diem: str = Form(""),
     nd=Depends(nguoi_dung_hien_tai),
 ):
-    """Đếm cây, nhận diện loại cây, tính mật độ, độ che phủ, bản đồ mật độ và lưu kết quả."""
+    """Đếm cây, nhận diện loại cây, tính mật độ, độ che phủ, bản đồ mật độ và lưu kết quả.
+
+    App đếm offline rồi gửi lại khi có mạng thì kèm ma_phien (mã riêng của lần
+    đo) và thoi_diem (giờ chụp). Gửi lại lần nữa vẫn chỉ có một lần đo.
+    """
+    ma = _kiem_tra_ma_phien(ma_phien)
+    da_co = _lan_do_da_gui(ma, nd["id"])
+    if da_co:
+        return da_co
+    luc_chup = _kiem_tra_thoi_diem(thoi_diem)
     if model_anh is None:
         raise HTTPException(503, "Mô hình chưa sẵn sàng")
     kiem_tra_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
@@ -367,10 +380,42 @@ async def dem_anh(
     # Suy luan va ve anh mat vai giay voi anh lon, chay o luong rieng de
     # may chu van phuc vu cac yeu cau khac (vd dang dem truc tiep).
     return await asyncio.to_thread(
-        _xu_ly_anh, anh_bgr, dt, kv_id, loai_rau, nd["id"], ghi_chu, conf)
+        _xu_ly_anh, anh_bgr, dt, kv_id, loai_rau, nd["id"], ghi_chu, conf,
+        ma, luc_chup)
 
 
-def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf):
+def _kiem_tra_ma_phien(ma):
+    """Ma do app tao: 12 ky tu hex. Con dung de dat ten tep nen phai kiem tra."""
+    if not ma:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{12}", ma):
+        raise HTTPException(400, "Mã lần đo không hợp lệ")
+    return ma
+
+
+def _lan_do_da_gui(ma, nguoi_do_id):
+    """Lan do offline da gui len roi (mang chap chon, app gui lai) thi tra lai."""
+    if not ma:
+        return None
+    return db.lan_do_theo_ma(ma, nguoi_do_id)
+
+
+def _kiem_tra_thoi_diem(td):
+    """Gio chup cua lan do offline: khong o tuong lai, khong qua 60 ngay."""
+    if not td:
+        return None
+    try:
+        t = datetime.fromisoformat(td).replace(tzinfo=None)
+    except ValueError:
+        raise HTTPException(400, "Thời điểm chụp không hợp lệ")
+    bay_gio = datetime.now()
+    if t > bay_gio + timedelta(minutes=10) or t < bay_gio - timedelta(days=60):
+        raise HTTPException(400, "Thời điểm chụp không hợp lệ")
+    return t.isoformat(timespec="seconds")
+
+
+def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf,
+               ma=None, luc_chup=None):
     h, w = anh_bgr.shape[:2]
     items, polys_tat_ca = dem_cay.dem_tren_anh(_mo_hinh(loai_rau), anh_bgr, conf)
     so_cay = len(items)
@@ -382,7 +427,7 @@ def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf):
     dg = md.danh_gia(mat_do, loai_rau)
     ban_do = md.ban_do_mat_do([it["tam"] for it in items], w, h, dt, loai_rau)
 
-    ma = uuid.uuid4().hex[:12]
+    ma = ma or uuid.uuid4().hex[:12]
     anh_kq = luu_tep.luu_anh(ve.ve_anh_ket_qua(anh_bgr, items, so_cay, che_phu),
                              f"{ma}_cay.jpg")
     anh_bd = (luu_tep.luu_anh(ve.ve_ban_do(anh_bgr, ban_do, loai_rau, items),
@@ -391,7 +436,7 @@ def _xu_ly_anh(anh_bgr, dt, kv_id, loai_rau, nguoi_do_id, ghi_chu, conf):
 
     lan_do_id = db.luu_lan_do({
         "ma_phien": ma,
-        "thoi_diem": db.bay_gio(),
+        "thoi_diem": luc_chup or db.bay_gio(),
         "khu_vuc_id": kv_id,
         "nguoi_do_id": nguoi_do_id,
         "loai_rau": loai_rau["ma"],
@@ -420,7 +465,7 @@ def _luu_ket_qua_ca_khu_vuc(ma, nguon, so_cay, thong_tin, khung_tieu_bieu,
                             dem_moi_khung, ra, *, nguoi_do_id, khu_vuc_id,
                             loai_rau, che_do_dien_tich="chieu_cao",
                             chieu_cao_nguoi_cm=165.0, dien_tich_m2=0.0,
-                            ghi_chu=""):
+                            ghi_chu="", luc_chup=None):
     """
     Tinh mat do trung binh va mat do tung doan, luu vao co so du lieu.
     Dung chung cho video quay san va dem truc tiep - ca hai deu dem ca khu
@@ -451,7 +496,7 @@ def _luu_ket_qua_ca_khu_vuc(ma, nguon, so_cay, thong_tin, khung_tieu_bieu,
 
     lan_do_id = db.luu_lan_do({
         "ma_phien": ma,
-        "thoi_diem": db.bay_gio(),
+        "thoi_diem": luc_chup or db.bay_gio(),
         "khu_vuc_id": khu_vuc_id,
         "nguoi_do_id": nguoi_do_id,
         "loai_rau": loai_rau["ma"],
@@ -488,9 +533,19 @@ async def dem_video(
     min_frame: int = Form(config.MIN_FRAME),
     nguong_tin_cay: float = Form(0.0),
     ghi_chu: str = Form(""),
+    ma_phien: str = Form(""),
+    thoi_diem: str = Form(""),
     nd=Depends(nguoi_dung_hien_tai),
 ):
-    """Đếm cây trên video quay sẵn bằng tracking, xuất video có tô mask và số ID."""
+    """Đếm cây trên video quay sẵn bằng tracking, xuất video có tô mask và số ID.
+
+    Video quay lúc không có mạng thì app gửi kèm ma_phien và thoi_diem như ảnh.
+    """
+    ma = _kiem_tra_ma_phien(ma_phien)
+    da_co = _lan_do_da_gui(ma, nd["id"])
+    if da_co:
+        return da_co
+    luc_chup = _kiem_tra_thoi_diem(thoi_diem)
     if model_video is None:
         raise HTTPException(503, "Mô hình chưa sẵn sàng")
     kiem_tra_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
@@ -498,7 +553,7 @@ async def dem_video(
     conf = kiem_tra_tin_cay(nguong_tin_cay)
     kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id, nd["id"])
 
-    ma = uuid.uuid4().hex[:12]
+    ma = ma or uuid.uuid4().hex[:12]
     tam = config.THU_MUC_VIDEO_RA / f"goc_{ma}.mp4"
     ra = config.THU_MUC_VIDEO_RA / f"ketqua_{ma}.mp4"
     tam.write_bytes(await _doc_tep(video, config.VIDEO_TOI_DA_MB, "video"))
@@ -517,7 +572,67 @@ async def dem_video(
         dem_moi_khung, ra, nguoi_do_id=nd["id"], khu_vuc_id=kv_id,
         loai_rau=loai_rau, che_do_dien_tich=che_do_dien_tich,
         chieu_cao_nguoi_cm=chieu_cao_nguoi_cm, dien_tich_m2=dien_tich_m2,
-        ghi_chu=ghi_chu)
+        ghi_chu=ghi_chu, luc_chup=luc_chup)
+
+
+@app.post("/dem-truc-tiep-offline", tags=["Đo"])
+async def dem_truc_tiep_offline(
+    ma_phien: str = Form(...),
+    thoi_diem: str = Form(""),
+    so_cay: int = Form(...),
+    trung_binh_moi_khung: float = Form(...),
+    loai_cay: str = Form(""),
+    khu_vuc_id: str = Form(""),
+    che_do_dien_tich: str = Form("chieu_cao"),
+    chieu_cao_nguoi_cm: float = Form(165.0),
+    dien_tich_m2: float = Form(0.0),
+    anh: UploadFile | None = File(None),
+    nd=Depends(nguoi_dung_hien_tai),
+):
+    """Lưu kết quả quét trực tiếp app đếm trên điện thoại lúc không có mạng.
+
+    Không có video nên máy chủ không đếm lại được, chỉ lưu số liệu app gửi lên
+    và tự đánh giá thưa / vừa / dày theo ngưỡng của khu vực.
+    """
+    ma = _kiem_tra_ma_phien(ma_phien)
+    if ma is None:
+        raise HTTPException(400, "Thiếu mã lần đo")
+    da_co = _lan_do_da_gui(ma, nd["id"])
+    if da_co:
+        return da_co
+    luc_chup = _kiem_tra_thoi_diem(thoi_diem)
+    _kiem_tra_so_lieu_offline(so_cay, trung_binh_moi_khung)
+    kiem_tra_dien_tich(che_do_dien_tich, chieu_cao_nguoi_cm, dien_tich_m2)
+    anh_bgr = None
+    if anh is not None and anh.filename:
+        anh_bgr = _thu_nho_anh(_doc_anh(await _doc_tep(anh, config.ANH_TOI_DA_MB, "image")))
+    return await asyncio.to_thread(
+        _luu_truc_tiep_offline, ma=ma, luc_chup=luc_chup, so_cay=so_cay,
+        trung_binh=trung_binh_moi_khung, loai_cay=loai_cay,
+        khu_vuc_id=khu_vuc_id, anh_bgr=anh_bgr, nguoi_do_id=nd["id"],
+        che_do_dien_tich=che_do_dien_tich,
+        chieu_cao_nguoi_cm=chieu_cao_nguoi_cm, dien_tich_m2=dien_tich_m2)
+
+
+def _kiem_tra_so_lieu_offline(so_cay, trung_binh):
+    if not (0 <= so_cay <= 10000) or not (0 <= trung_binh <= 1000):
+        raise HTTPException(400, "Số liệu đếm không hợp lệ")
+
+
+def _luu_truc_tiep_offline(*, ma, luc_chup, so_cay, trung_binh, loai_cay,
+                           khu_vuc_id, anh_bgr, nguoi_do_id, che_do_dien_tich,
+                           chieu_cao_nguoi_cm, dien_tich_m2):
+    kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id, nguoi_do_id)
+    thong_tin = {"trung_binh_moi_khung": trung_binh,
+                 "loai_cay": loai_cay or None,
+                 "dem_tren_dien_thoai": True}
+    khung = [anh_bgr] if anh_bgr is not None else []
+    return _luu_ket_qua_ca_khu_vuc(
+        ma, "truc_tiep", so_cay, thong_tin, khung, [], None,
+        nguoi_do_id=nguoi_do_id, khu_vuc_id=kv_id, loai_rau=loai_rau,
+        che_do_dien_tich=che_do_dien_tich,
+        chieu_cao_nguoi_cm=chieu_cao_nguoi_cm, dien_tich_m2=dien_tich_m2,
+        ghi_chu="Đếm trên điện thoại lúc không có mạng", luc_chup=luc_chup)
 
 
 def _doc_cai_dat_quet(lenh):
