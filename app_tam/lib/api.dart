@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dong_bo.dart';
 
 // ---------------------------------------------------------------------------
 // MÔ HÌNH DỮ LIỆU
@@ -418,12 +421,49 @@ class ApiService {
 
   static bool get laQuanLy => toi?.laQuanLy ?? false;
 
-  /// Đọc địa chỉ máy chủ và mã đăng nhập đã lưu. Gọi một lần khi mở app.
+  /// Đang không tới được máy chủ: đếm ảnh trên điện thoại, lưu chờ đồng bộ.
+  static bool ngoaiTuyen = false;
+
+  /// Lỗi do không tới được máy chủ (mất mạng, máy chủ tắt), khác với lỗi
+  /// máy chủ trả về.
+  static bool laLoiMang(Object e) =>
+      e is SocketException || e is TimeoutException || e is http.ClientException;
+
+  /// Đọc địa chỉ máy chủ, mã đăng nhập và tài khoản đã lưu. Gọi một lần khi
+  /// mở app. Tài khoản lưu lại để mất mạng vẫn vào được app.
   static Future<void> khoiTao() async {
     final p = await SharedPreferences.getInstance();
     diaChi = p.getString(_khoaDiaChi) ?? macDinh;
     token = p.getString(_khoaToken);
+    final t = p.getString('toi_luu');
+    if (token != null && t != null) {
+      toi = NguoiDung.tuJson(Map<String, dynamic>.from(jsonDecode(t)));
+    }
   }
+
+  // --- lưu tạm trên máy để dùng khi mất mạng ---
+
+  static Future<void> _ghiLuu(String khoa, Object? j) async {
+    final p = await SharedPreferences.getInstance();
+    if (j == null) {
+      await p.remove(khoa);
+    } else {
+      await p.setString(khoa, jsonEncode(j));
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> _docLuu(String khoa) async {
+    final s = (await SharedPreferences.getInstance()).getString(khoa);
+    return s == null ? [] : _ds(jsonDecode(s));
+  }
+
+  /// Danh sách khu vực lần cuối lấy được từ máy chủ.
+  static Future<List<KhuVuc>> khuVucDaLuu() async =>
+      (await _docLuu('khu_vuc_luu')).map(KhuVuc.tuJson).toList();
+
+  /// Danh sách loại cây lần cuối lấy được từ máy chủ.
+  static Future<List<LoaiRau>> loaiRauDaLuu() async =>
+      (await _docLuu('loai_rau_luu')).map(LoaiRau.tuJson).toList();
 
   static Future<void> luuDiaChi(String dc) async {
     var s = dc.trim();
@@ -492,6 +532,7 @@ class ApiService {
   static void hetPhien() {
     final coPhien = token != null;
     _luuToken(null);
+    _ghiLuu('toi_luu', null);
     toi = null;
     if (coPhien) khiHetPhien?.call();
   }
@@ -549,6 +590,8 @@ class ApiService {
   static Future<NguoiDung> _nhanPhien(dynamic j) async {
     await _luuToken(j['token']);
     toi = NguoiDung.tuJson(Map<String, dynamic>.from(j['nguoi_dung']));
+    await _ghiLuu('toi_luu', j['nguoi_dung']);
+    ngoaiTuyen = false;
     return toi!;
   }
 
@@ -560,7 +603,10 @@ class ApiService {
 
   /// Kiểm tra mã đăng nhập đã lưu còn dùng được không.
   static Future<NguoiDung> layToi() async {
-    toi = NguoiDung.tuJson(Map<String, dynamic>.from(await _get('/toi')));
+    final j = await _get('/toi');
+    toi = NguoiDung.tuJson(Map<String, dynamic>.from(j));
+    await _ghiLuu('toi_luu', j);
+    ngoaiTuyen = false;
     return toi!;
   }
 
@@ -569,6 +615,7 @@ class ApiService {
   static Future<void> dangXuat() async {
     final t = token;
     await _luuToken(null);
+    await _ghiLuu('toi_luu', null);
     toi = null;
     if (t == null) return;
     try {
@@ -615,8 +662,11 @@ class ApiService {
 
   // --- loại cây ---
 
-  static Future<List<LoaiRau>> layLoaiRau() async =>
-      _ds(await _get('/loai-rau')).map(LoaiRau.tuJson).toList();
+  static Future<List<LoaiRau>> layLoaiRau() async {
+    final j = await _get('/loai-rau');
+    await _ghiLuu('loai_rau_luu', j);
+    return _ds(j).map(LoaiRau.tuJson).toList();
+  }
 
   /// Thêm mới nếu [ma] là null, ngược lại sửa loại cây có mã đó.
   static Future<void> luuLoaiRau(
@@ -638,10 +688,12 @@ class ApiService {
 
   // --- khu vực ---
 
-  static Future<List<KhuVuc>> layKhuVuc({int? vuonId}) async =>
-      _ds(await _get('/khu-vuc', vuonId == null ? null : {'vuon_id': '$vuonId'}))
-          .map(KhuVuc.tuJson)
-          .toList();
+  static Future<List<KhuVuc>> layKhuVuc({int? vuonId}) async {
+    final j = await _get(
+        '/khu-vuc', vuonId == null ? null : {'vuon_id': '$vuonId'});
+    if (vuonId == null) await _ghiLuu('khu_vuc_luu', j);
+    return _ds(j).map(KhuVuc.tuJson).toList();
+  }
 
   // --- vườn ---
 
@@ -712,6 +764,8 @@ class ApiService {
     required Duration cho,
     double tinCay = 0.5,
     String ghiChu = '',
+    String? maPhien,
+    DateTime? thoiDiem,
   }) async {
     final req = http.MultipartRequest('POST', _uri(duongDan))
       ..headers['Authorization'] = 'Bearer ${token ?? ''}'
@@ -722,6 +776,11 @@ class ApiService {
       ..fields['nguong_tin_cay'] = tinCay.toString()
       ..fields['ghi_chu'] = ghiChu
       ..files.add(await http.MultipartFile.fromPath(truongTep, tep.path));
+    // lần đo offline gửi lại: mã riêng để máy chủ không lưu trùng, giờ chụp thật
+    if (maPhien != null) req.fields['ma_phien'] = maPhien;
+    if (thoiDiem != null) {
+      req.fields['thoi_diem'] = thoiDiem.toIso8601String().split('.').first;
+    }
 
     final res = await http.Response.fromStream(await req.send().timeout(cho));
     return LanDo.tuJson(Map<String, dynamic>.from(_xuLy(res)));
@@ -734,14 +793,40 @@ class ApiService {
           required String cheDoDienTich,
           double chieuCaoNguoi = 165,
           double dienTich = 0,
-          double tinCay = 0.5}) =>
+          double tinCay = 0.5,
+          String? maPhien,
+          DateTime? thoiDiem}) =>
       _gui('/dem-anh', 'anh', anh,
           khuVucId: khuVucId,
           cheDoDienTich: cheDoDienTich,
           chieuCaoNguoi: chieuCaoNguoi,
           dienTich: dienTich,
           tinCay: tinCay,
+          maPhien: maPhien,
+          thoiDiem: thoiDiem,
           cho: const Duration(minutes: 5));
+
+  /// Kết quả quét trực tiếp đếm trên điện thoại lúc không có mạng. Không có
+  /// video nên máy chủ chỉ lưu số liệu (kèm ảnh một khung nếu có).
+  static Future<LanDo> guiTrucTiepOffline(LanDoCho l, int? khuVucId) async {
+    final req = http.MultipartRequest('POST', _uri('/dem-truc-tiep-offline'))
+      ..headers['Authorization'] = 'Bearer ${token ?? ''}'
+      ..fields['ma_phien'] = l.ma
+      ..fields['thoi_diem'] = l.thoiDiem.toIso8601String().split('.').first
+      ..fields['so_cay'] = '${l.soCay ?? 0}'
+      ..fields['trung_binh_moi_khung'] = '${l.trungBinhMoiKhung ?? 0}'
+      ..fields['loai_cay'] = l.loaiCay ?? ''
+      ..fields['khu_vuc_id'] = khuVucId?.toString() ?? ''
+      ..fields['che_do_dien_tich'] = l.cheDo
+      ..fields['chieu_cao_nguoi_cm'] = '${l.chieuCao}'
+      ..fields['dien_tich_m2'] = '${l.dienTich}';
+    if (l.tepAnh.isNotEmpty && File(l.tepAnh).existsSync()) {
+      req.files.add(await http.MultipartFile.fromPath('anh', l.tepAnh));
+    }
+    final res = await http.Response.fromStream(
+        await req.send().timeout(const Duration(minutes: 2)));
+    return LanDo.tuJson(Map<String, dynamic>.from(_xuLy(res)));
+  }
 
   /// Video xử lý lâu vì phải chạy qua từng khung hình rồi dựng lại video.
   static Future<LanDo> demVideo(File video,
@@ -749,13 +834,17 @@ class ApiService {
           required String cheDoDienTich,
           double chieuCaoNguoi = 165,
           double dienTich = 0,
-          double tinCay = 0.5}) =>
+          double tinCay = 0.5,
+          String? maPhien,
+          DateTime? thoiDiem}) =>
       _gui('/dem-video', 'video', video,
           khuVucId: khuVucId,
           cheDoDienTich: cheDoDienTich,
           chieuCaoNguoi: chieuCaoNguoi,
           dienTich: dienTich,
           tinCay: tinCay,
+          maPhien: maPhien,
+          thoiDiem: thoiDiem,
           cho: const Duration(minutes: 15));
 
   /// Địa chỉ WebSocket cho chế độ đếm trực tiếp, kèm mã đăng nhập.

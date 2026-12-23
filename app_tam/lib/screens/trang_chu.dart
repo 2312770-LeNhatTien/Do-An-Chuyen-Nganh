@@ -4,16 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
+import '../dem_offline.dart';
+import '../dong_bo.dart';
 import '../khung_chinh.dart';
 import '../theme.dart';
 import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
 import '../widgets/dong_lan_do.dart';
 import 'cai_dat.dart';
+import 'cho_dong_bo.dart';
 import 'dem_truc_tiep.dart';
+import 'dem_truc_tiep_offline.dart';
 import 'huong_dan.dart';
 import 'ket_qua.dart';
 import 'ket_qua_loat.dart';
+import 'ket_qua_offline.dart';
 import 'sua_khu_vuc.dart';
 
 /// Trang chủ "Đếm cây": chọn khu vực rồi chọn cách đếm — quét trực
@@ -36,6 +41,9 @@ class TrangChuState extends State<TrangChu> {
   /// Đang xử lý tệp thứ mấy / tổng số tệp khi chọn nhiều tệp một lúc.
   int _thu = 0, _tong = 0;
 
+  /// Đếm video trên điện thoại: đã xong bao nhiêu khung / tổng số khung.
+  String _tienDo = '';
+
   List<KhuVuc> _dsKhuVuc = [];
   KhuVuc? _khuVuc;
   bool _khongChonKhuVuc = false;
@@ -51,29 +59,73 @@ class TrangChuState extends State<TrangChu> {
 
   Future<void> taiLai() async {
     final cd = await CaiDat.doc();
+    await DongBo.capNhatSo();
     try {
       final ds = await ApiService.layKhuVuc();
+      ApiService.ngoaiTuyen = false;
+      await ApiService.layLoaiRau(); // lưu sẵn ngưỡng để đếm offline
       final ganDay = await ApiService.layLichSu(gioiHan: 5);
-      final idTruoc = _khuVuc?.id ?? await CaiDat.khuVucLanTruoc();
       if (!mounted) return;
       setState(() {
         _caiDat = cd;
-        _dsKhuVuc = ds;
         _ganDay = ganDay;
-        _khuVuc = ds.where((k) => k.id == idTruoc).firstOrNull;
-        if (_khuVuc == null && !_khongChonKhuVuc && ds.length == 1) {
-          _khuVuc = ds.first;
-        }
-        _daTai = true;
       });
+      await _datDsKhuVuc(ds);
+      _guiLanDoCho();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _caiDat = cd;
         _daTai = true;
       });
-      baoLoi(context, e);
+      if (ApiService.laLoiMang(e)) {
+        // không tới được máy chủ: dùng danh sách khu vực đã lưu, đếm offline
+        setState(() => ApiService.ngoaiTuyen = true);
+        await _datDsKhuVuc(await ApiService.khuVucDaLuu());
+      } else {
+        baoLoi(context, e);
+      }
     }
+  }
+
+  Future<void> _datDsKhuVuc(List<KhuVuc> ds) async {
+    final idTruoc = _khuVuc?.id ?? await CaiDat.khuVucLanTruoc();
+    if (!mounted) return;
+    setState(() {
+      _dsKhuVuc = ds;
+      _khuVuc = ds.where((k) => k.id == idTruoc).firstOrNull;
+      if (_khuVuc == null && !_khongChonKhuVuc && ds.length == 1) {
+        _khuVuc = ds.first;
+      }
+      _daTai = true;
+    });
+  }
+
+  /// Có mạng lại thì gửi các lần đo làm lúc offline lên máy chủ.
+  Future<void> _guiLanDoCho() async {
+    if (DongBo.soCho.value == 0) return;
+    try {
+      final n = await DongBo.guiHet();
+      if (n > 0 && mounted) {
+        baoXong(context, 'Đã đồng bộ $n lần đo làm lúc không có mạng');
+        final ganDay = await ApiService.layLichSu(gioiHan: 5);
+        if (mounted) setState(() => _ganDay = ganDay);
+        if (mounted) KhungChinh.cua(context)?.duLieuDaDoi();
+      }
+    } catch (_) {}
+  }
+
+  /// Hỏi nhanh máy chủ (4 giây) trước khi gửi tệp, khỏi chờ lâu khi mất mạng.
+  Future<bool> _coMayChu() async {
+    if (ApiService.ngoaiTuyen) {
+      // thử lại, biết đâu đã có mạng
+      if (!await ApiService.kiemTraKetNoi()) return false;
+      ApiService.ngoaiTuyen = false;
+      return true;
+    }
+    final co = await ApiService.kiemTraKetNoi();
+    if (!co) ApiService.ngoaiTuyen = true;
+    return co;
   }
 
   /// Gọi từ trang chi tiết khu vực ("Đo khu vực này").
@@ -140,14 +192,21 @@ class TrangChuState extends State<TrangChu> {
 
   /// Gửi lần lượt từng tệp lên máy chủ. Một tệp thì mở thẳng kết quả,
   /// nhiều tệp thì mở danh sách kết quả. Tệp lỗi không làm dừng cả loạt.
+  /// Không tới được máy chủ thì đếm trên điện thoại và lưu chờ đồng bộ.
   Future<void> _xuLyLoat(List<XFile> ds) async {
     final cd = await CaiDat.doc();
     final kq = <LanDo>[];
+    final kqOffline = <KetQuaOffline>[];
     final loi = <String>[];
     setState(() {
       _dangXuLy = true;
       _tong = ds.length;
     });
+    final online = await _coMayChu();
+    if (!online) {
+      await _xuLyOffline(ds, cd, kqOffline, loi);
+      return;
+    }
     for (var i = 0; i < ds.length; i++) {
       final f = ds[i];
       final video = _laTepVideo(f);
@@ -167,6 +226,13 @@ class TrangChuState extends State<TrangChu> {
           tinCay: cd.tinCay,
         ));
       } catch (e) {
+        if (ApiService.laLoiMang(e)) {
+          // mất mạng giữa chừng: các tệp còn lại đếm trên điện thoại
+          ApiService.ngoaiTuyen = true;
+          await _xuLyOffline(ds.sublist(i), cd, kqOffline, loi,
+              daXong: i);
+          return;
+        }
         if (ds.length == 1) {
           _baoLoiDo(e);
         } else {
@@ -187,11 +253,73 @@ class TrangChuState extends State<TrangChu> {
     if (mounted) KhungChinh.cua(context)?.duLieuDaDoi();
   }
 
+  /// Đếm trên điện thoại từng tệp, lưu vào hàng chờ đồng bộ. [daXong] là
+  /// số tệp đã gửi được lên máy chủ trước khi mất mạng.
+  Future<void> _xuLyOffline(List<XFile> ds, CaiDat cd,
+      List<KetQuaOffline> kq, List<String> loi,
+      {int daXong = 0}) async {
+    for (var i = 0; i < ds.length; i++) {
+      final f = ds[i];
+      final video = _laTepVideo(f);
+      if (!mounted) return;
+      setState(() {
+        _thu = daXong + i + 1;
+        _laVideo = video;
+        _tienDo = '';
+      });
+      try {
+        final tep = File(f.path);
+        final r = video
+            ? await DemOffline.demVideo(tep, _khuVuc, cd,
+                tienDo: (xong, tong) {
+                if (mounted) setState(() => _tienDo = 'Khung $xong / $tong');
+              })
+            : await DemOffline.dem(tep, _khuVuc, cd);
+        await DongBo.them(r, _khuVuc, cd,
+            tep: tep, nguon: video ? 'video' : 'anh');
+        kq.add(r);
+      } catch (e) {
+        if (ds.length == 1 && daXong == 0) {
+          _baoLoiDo(e);
+        } else {
+          loi.add('${f.name}: $e');
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() => _dangXuLy = false);
+    if (kq.length == 1 && daXong == 0 && loi.isEmpty) {
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ManHinhKetQuaOffline(
+                  kq: kq.first,
+                  tenKhuVuc: _khuVuc?.tenDayDu ?? 'Không chọn khu vực')));
+    } else if (kq.isNotEmpty || loi.isNotEmpty) {
+      if (loi.isNotEmpty) baoLoi(context, loi.join('\n'));
+      await Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const ManHinhChoDongBo()));
+    }
+    if (mounted) setState(() {});
+  }
+
   /// Màn hình camera tự chuyển sang màn hình kết quả khi bấm Dừng,
-  /// nên quay về đây là đã xong.
+  /// nên quay về đây là đã xong. Không có mạng thì quét bằng mô hình trên máy.
   Future<void> _demTrucTiep() async {
     if (!await _sanSangDo()) return;
+    final online = await _coMayChu();
     if (!mounted) return;
+    if (!online) {
+      final cd = await CaiDat.doc();
+      if (!mounted) return;
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) =>
+                  ManHinhDemTrucTiepOffline(khuVuc: _khuVuc, caiDat: cd)));
+      if (mounted) setState(() {});
+      return;
+    }
     await Navigator.push(
         context,
         MaterialPageRoute(
@@ -366,6 +494,15 @@ class TrangChuState extends State<TrangChu> {
               const SizedBox(height: 30),
               Text(_laVideo ? 'Đang xử lý video' : 'Đang đếm cây',
                   style: Chu.tieuDeLon),
+              if (ApiService.ngoaiTuyen) ...[
+                const SizedBox(height: 8),
+                Text('Đếm trên điện thoại (không có mạng)',
+                    style: Chu.nhan.copyWith(color: Mau.chuNhat)),
+              ],
+              if (_tienDo.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(_tienDo, style: Chu.nhan.copyWith(color: Mau.laGia)),
+              ],
               if (_tong > 1) ...[
                 const SizedBox(height: 8),
                 Text('Tệp $_thu / $_tong',
@@ -388,6 +525,24 @@ class TrangChuState extends State<TrangChu> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 28),
       children: [
+        ValueListenableBuilder<int>(
+          valueListenable: DongBo.soCho,
+          builder: (_, soCho, __) => !ApiService.ngoaiTuyen && soCho == 0
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: KC.m),
+                  child: TheNgoaiTuyen(
+                    soCho: soCho,
+                    onTap: () async {
+                      await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const ManHinhChoDongBo()));
+                      await taiLai();
+                    },
+                  ),
+                ),
+        ),
         _theKhuVuc(),
         const SizedBox(height: KC.l),
         _NutChinh(

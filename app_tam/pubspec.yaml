@@ -22,6 +22,10 @@ dependencies:
   share_plus: ^13.0.0
   # đăng nhập bằng tài khoản Google
   google_sign_in: ^7.2.0
+  # chạy mô hình YOLO (TFLite) ngay trên điện thoại khi không có mạng
+  ultralytics_yolo: ^0.9.2
+  # thư mục lưu ảnh, video chờ đồng bộ
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -30,6 +34,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # mô hình đếm cây cho chế độ offline (xuất từ best.pt bằng yolo export format=tflite)
+  assets:
+    - assets/models/
 
   # Be Vietnam Pro (giay phep SIL OFL) - phong chu thiet ke rieng cho tieng
   # Viet, dong goi san trong app nen khong can mang.

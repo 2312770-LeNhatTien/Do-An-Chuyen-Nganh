@@ -83,6 +83,14 @@ class _KiemTraPhienState extends State<_KiemTraPhien> {
       // 401 thì ApiService đã tự đưa về màn hình đăng nhập
       if (e.ma != 401 && mounted) setState(() => _loi = e);
     } catch (e) {
+      // không tới được máy chủ nhưng đã đăng nhập trên máy này rồi: vào
+      // app ở chế độ offline, đếm trên điện thoại, có mạng thì đồng bộ
+      if (ApiService.laLoiMang(e) && ApiService.toi != null && mounted) {
+        ApiService.ngoaiTuyen = true;
+        Navigator.pushReplacement(
+            context, MaterialPageRoute(builder: (_) => const KhungChinh()));
+        return;
+      }
       if (mounted) setState(() => _loi = e);
     }
   }
