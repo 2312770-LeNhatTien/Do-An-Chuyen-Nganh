@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme.dart';
+import '../widgets/chung.dart';
 
 /// Cài đặt đo lưu trên điện thoại, đọc lại mỗi lần đo.
 ///
@@ -38,7 +39,7 @@ class CaiDat {
   /// Mô tả ngắn để hiện ở Trang chủ.
   String get moTa => switch (cheDoDienTich) {
         'chieu_cao' => 'Ước tính từ chiều cao ${chieuCao.toStringAsFixed(0)} cm',
-        'nhap_tay' => 'Vùng chụp ${dienTich.toStringAsFixed(2)} m²',
+        'nhap_tay' => 'Vùng chụp ${soVN(dienTich, 2)} m²',
         _ => 'Chỉ đếm cây, không tính mật độ',
       };
 
@@ -106,50 +107,35 @@ class _ManHinhCaiDatDoState extends State<ManHinhCaiDatDo> {
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 30),
               children: [
                 const Text(
-                  'Ảnh không cho biết vùng đất rộng bao nhiêu, nên cần một '
-                  'trong các cách dưới đây để tính ra mật độ (cây/m²) và vẽ '
-                  'bản đồ mật độ. Độ che phủ thì không cần diện tích.',
+                  'Cần biết ảnh chụp trúng bao nhiêu mét vuông đất thì mới tính '
+                  'được mật độ (cây/m²).',
                   style: Chu.phu,
                 ),
-                const SizedBox(height: 8),
-                const SizedBox(height: 6),
-                ..._tenCheDo.entries.map((e) {
-                  final chon = cd.cheDoDienTich == e.key;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: TheMem(
-                      bo: Bo.vua,
-                      mau: chon ? Mau.laNhat : Mau.the,
-                      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                      onTap: () => _doi(cheDo: e.key),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(e.value,
-                                    style: Chu.nhan.copyWith(fontSize: 15.5)),
-                                const SizedBox(height: 2),
-                                Text(_giaiThichCheDo[e.key]!, style: Chu.phu),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Icon(
-                              chon
-                                  ? Icons.radio_button_checked_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              color: chon ? Mau.laGia : Mau.chuNhat),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
+                const SizedBox(height: KC.l),
+                TheMem(
+                  padding: EdgeInsets.zero,
+                  child: RadioGroup<String>(
+                    groupValue: cd.cheDoDienTich,
+                    onChanged: (v) => _doi(cheDo: v),
+                    child: Column(children: [
+                      for (final (i, e) in _tenCheDo.entries.indexed) ...[
+                        if (i > 0) const Divider(height: 1, indent: 56),
+                        RadioListTile<String>(
+                          value: e.key,
+                          activeColor: Mau.laGia,
+                          contentPadding: const EdgeInsets.fromLTRB(6, 4, 16, 4),
+                          title: Text(e.value,
+                              style: Chu.nhan.copyWith(fontSize: 15.5)),
+                          subtitle:
+                              Text(_giaiThichCheDo[e.key]!, style: Chu.phu),
+                        ),
+                      ],
+                    ]),
+                  ),
+                ),
                 if (cd.cheDoDienTich == 'chieu_cao') ...[
-                  const SizedBox(height: 10),
-                  Text('Chiều cao của bạn: ${cd.chieuCao.toStringAsFixed(0)} cm',
-                      style: Chu.nhan),
+                  _dongGiaTri(
+                      'Chiều cao của bạn', '${cd.chieuCao.toStringAsFixed(0)} cm'),
                   Slider(
                     value: cd.chieuCao.clamp(140, 195).toDouble(),
                     min: 140,
@@ -158,23 +144,15 @@ class _ManHinhCaiDatDoState extends State<ManHinhCaiDatDo> {
                     activeColor: Mau.laGia,
                     onChanged: (v) => _doi(chieuCao: v),
                   ),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                        color: Mau.nenPhu,
-                        borderRadius: BorderRadius.circular(Bo.vua)),
-                    child: const Text(
-                      'Đây chỉ là ước tính: lệch 10% độ cao làm diện tích lệch '
-                      'khoảng 21%. Giữ tư thế chụp giống nhau giữa các lần đo '
-                      'thì số liệu mới so sánh được với nhau.',
-                      style: Chu.phu,
-                    ),
+                  const Text(
+                    'Đây chỉ là ước tính: cầm máy cao hoặc thấp hơn 10% thì diện '
+                    'tích lệch khoảng 21%. Lần nào cũng nên chụp cùng một tư thế '
+                    'để so sánh được với nhau.',
+                    style: Chu.phu,
                   ),
                 ],
                 if (cd.cheDoDienTich == 'nhap_tay') ...[
-                  const SizedBox(height: 10),
-                  Text('Diện tích vùng chụp: ${cd.dienTich.toStringAsFixed(2)} m²',
-                      style: Chu.nhan),
+                  _dongGiaTri('Diện tích vùng chụp', '${soVN(cd.dienTich, 2)} m²'),
                   Slider(
                     value: cd.dienTich.clamp(0.1, 2.0).toDouble(),
                     min: 0.1,
@@ -232,12 +210,11 @@ class _ManHinhTinCayState extends State<ManHinhTinCay> {
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 30),
               children: [
                 const Text(
-                  'Mỗi cây mô hình nhận ra đều kèm một mức tin cậy từ 0 đến 1. '
-                  'Chỉ những cây có mức tin cậy từ ngưỡng này trở lên mới được đếm.',
+                  'Mô hình chấm cho mỗi cây một điểm chắc chắn từ 0 đến 1. Cây '
+                  'có điểm từ ngưỡng này trở lên mới được đếm.',
                   style: Chu.phu,
                 ),
-                const SizedBox(height: 16),
-                Text('Ngưỡng: ${cd.tinCay.toStringAsFixed(2)}', style: Chu.nhan),
+                _dongGiaTri('Ngưỡng', soVN(cd.tinCay, 2)),
                 Slider(
                   value: cd.tinCay.clamp(0.3, 0.8).toDouble(),
                   min: 0.3,
@@ -246,20 +223,23 @@ class _ManHinhTinCayState extends State<ManHinhTinCay> {
                   activeColor: Mau.laGia,
                   onChanged: _doi,
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                      color: Mau.nenPhu,
-                      borderRadius: BorderRadius.circular(Bo.vua)),
-                  child: const Text(
-                    'Kéo thấp: bắt được cả cây nhỏ, cây bị che, nhưng dễ đếm nhầm '
-                    'cỏ hoặc vật khác thành cây.\n'
-                    'Kéo cao: chắc chắn hơn nhưng dễ bỏ sót cây.\n'
-                    'Mặc định 0,50 là mức đã kiểm thử, nên giữ nếu không có lý do.',
-                    style: Chu.phu,
-                  ),
+                const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text('Thấp: bắt được cây nhỏ, cây bị che nhưng dễ '
+                          'đếm nhầm cỏ', style: Chu.phu),
+                    ),
+                    SizedBox(width: KC.xl),
+                    Expanded(
+                      child: Text('Cao: ít nhầm hơn nhưng dễ bỏ sót cây',
+                          textAlign: TextAlign.right, style: Chu.phu),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: KC.l),
+                const Text('Mức 0,50 là mức nhóm đã kiểm thử, nên giữ nguyên.',
+                    style: Chu.phu),
                 const SizedBox(height: 12),
                 if (cd.tinCay != 0.5)
                   TextButton(
@@ -271,3 +251,12 @@ class _ManHinhTinCayState extends State<ManHinhTinCay> {
     );
   }
 }
+
+/// Tên bên trái, giá trị đang chọn to bên phải, đặt ngay trên thanh kéo.
+Widget _dongGiaTri(String ten, String giaTri) => Padding(
+      padding: const EdgeInsets.only(top: KC.xl),
+      child: Row(children: [
+        Expanded(child: Text(ten, style: Chu.nhan)),
+        Text(giaTri, style: Chu.tieuDe),
+      ]),
+    );

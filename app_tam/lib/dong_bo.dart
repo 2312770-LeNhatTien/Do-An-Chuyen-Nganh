@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
-import 'dem_offline.dart';
 import 'screens/cai_dat.dart';
 
 /// Một lần đo ảnh làm lúc không có mạng, đang chờ gửi lên máy chủ.
@@ -139,22 +138,21 @@ class DongBo {
 
   /// Lưu một lần đo offline vào hàng chờ. Ảnh, video gốc được chép vào thư
   /// mục của app (tệp trong bộ nhớ tạm của camera có thể bị xoá). Quét trực
-  /// tiếp không có tệp gốc, chỉ lưu ảnh khung tiêu biểu [anhKhung] nếu có.
-  static Future<LanDoCho> them(KetQuaOffline kq, KhuVuc? kv, CaiDat cd,
-      {File? tep, String nguon = 'anh', String? loaiCay, Uint8List? anhKhung}) async {
+  /// tiếp không có tệp gốc nên lưu ảnh khung tiêu biểu đã vẽ viền.
+  static Future<LanDoCho> them(LanDo kq, KhuVuc? kv, CaiDat cd,
+      {File? tep}) async {
     final ma = _maMoi();
     final thuMuc = (await _thuMuc()).path;
     var duongDan = '';
-    if (tep != null) {
-      duongDan = (await tep.copy('$thuMuc/$ma.${tep.path.split('.').last}')).path;
-    } else if (anhKhung != null) {
-      duongDan = '$thuMuc/$ma.jpg';
-      await File(duongDan).writeAsBytes(anhKhung);
+    final goc = tep ??
+        (kq.khungTieuBieu.isEmpty ? null : File(kq.khungTieuBieu.first));
+    if (goc != null) {
+      duongDan = (await goc.copy('$thuMuc/$ma.${goc.path.split('.').last}')).path;
     }
     final l = LanDoCho(
       ma: ma,
       tepAnh: duongDan,
-      nguon: nguon,
+      nguon: kq.nguon,
       nguoiDungId: ApiService.toi?.id ?? 0,
       khuVucId: kv?.id,
       tenKhuVuc: kv?.tenDayDu ?? 'Không chọn khu vực',
@@ -165,10 +163,10 @@ class DongBo {
       tinCay: cd.tinCay,
       soCay: kq.soCay,
       matDo: kq.matDo,
-      chePhu: kq.chePhu,
+      chePhu: kq.doChePhu,
       trangThai: kq.trangThai,
-      trungBinhMoiKhung: kq.trungBinhMoiKhung,
-      loaiCay: loaiCay,
+      trungBinhMoiKhung: (kq.chiTiet['trung_binh_moi_khung'] as num?)?.toDouble(),
+      loaiCay: kq.chiTiet['loai_cay'],
     );
     await _ghi([...await ds(), l]);
     return l;

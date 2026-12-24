@@ -110,7 +110,8 @@ class ManHinhLichSuState extends State<ManHinhLichSu> {
   Widget build(BuildContext context) {
     final ds = _ds;
     return Scaffold(
-      appBar: AppBar(toolbarHeight: 68, title: const Text('Lịch sử')),
+      appBar: AppBar(
+          toolbarHeight: 68, titleSpacing: 20, title: const Text('Lịch sử')),
       body: Column(
         children: [
           Padding(
@@ -118,7 +119,7 @@ class ManHinhLichSuState extends State<ManHinhLichSu> {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Bo.vua),
-                boxShadow: Bong.mem,
+                border: Border.all(color: Mau.vien),
               ),
               child: TextField(
                 controller: _oTim,

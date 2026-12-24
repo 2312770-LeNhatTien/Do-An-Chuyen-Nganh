@@ -159,9 +159,8 @@ class ManHinhHuongDan extends StatelessWidget {
   Widget _khoiMoDau() => Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          gradient: Mau.gradientLa,
+          color: Mau.laGia,
           borderRadius: BorderRadius.circular(Bo.lon),
-          boxShadow: Bong.noi,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,7 +197,7 @@ class ManHinhHuongDan extends StatelessWidget {
               height: 34,
               alignment: Alignment.center,
               decoration: const BoxDecoration(
-                  gradient: Mau.gradientLa, shape: BoxShape.circle),
+                  color: Mau.laGia, shape: BoxShape.circle),
               child: Text('$so',
                   style: const TextStyle(
                       fontFamily: Chu.font,
@@ -324,7 +323,6 @@ class ManHinhHuongDan extends StatelessWidget {
               decoration: BoxDecoration(
                 color: mau,
                 borderRadius: BorderRadius.circular(Bo.nho),
-                boxShadow: Bong.mem,
               ),
             ),
             const SizedBox(width: 14),

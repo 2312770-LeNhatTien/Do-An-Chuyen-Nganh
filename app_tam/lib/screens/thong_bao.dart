@@ -19,6 +19,7 @@ class ManHinhThongBao extends StatefulWidget {
 class ManHinhThongBaoState extends State<ManHinhThongBao> {
   List<CanhBao> _ds = [];
   bool _dangTai = true;
+  Object? _loi;
 
   @override
   void initState() {
@@ -33,15 +34,30 @@ class ManHinhThongBaoState extends State<ManHinhThongBao> {
       setState(() {
         _ds = ds;
         _dangTai = false;
+        _loi = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _dangTai = false);
+      if (!mounted) return;
+      setState(() {
+        _dangTai = false;
+        _loi = e;
+      });
     }
   }
 
   Future<void> _xemHet() async {
     try {
       await ApiService.danhDauHet();
+    } catch (e) {
+      if (mounted) baoLoi(context, e);
+    }
+    await taiLai();
+    if (mounted) KhungChinh.cua(context)?.demCanhBao();
+  }
+
+  Future<void> _daXem(CanhBao c) async {
+    try {
+      await ApiService.danhDauDaXem(c.id);
     } catch (e) {
       if (mounted) baoLoi(context, e);
     }
@@ -66,18 +82,17 @@ class ManHinhThongBaoState extends State<ManHinhThongBao> {
 
   @override
   Widget build(BuildContext context) {
-    final chuaXem = _ds.where((c) => !c.daXem).length;
+    final moi = _ds.where((c) => !c.daXem).toList();
+    final cu = _ds.where((c) => c.daXem).toList();
 
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
+        titleSpacing: 20,
         title: const Text('Cảnh báo'),
         actions: [
-          if (chuaXem > 0)
-            TextButton(
-              onPressed: _xemHet,
-              child: const Text('Đánh dấu đã xem'),
-            ),
+          if (moi.length > 1)
+            TextButton(onPressed: _xemHet, child: const Text('Xem hết')),
           const SizedBox(width: 6),
         ],
       ),
@@ -85,199 +100,105 @@ class ManHinhThongBaoState extends State<ManHinhThongBao> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: taiLai,
-              child: _ds.isEmpty
-                  ? _trong()
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
-                      children: [
-                        if (chuaXem > 0) ...[
-                          _tomTat(chuaXem),
-                          const SizedBox(height: 20),
-                        ],
-                        ..._ds.map(_the),
-                      ],
-                    ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+                children: [
+                  if (_loi != null) _khongTaiDuoc(),
+                  if (_ds.isEmpty && _loi == null)
+                    const TrangTrong(
+                        icon: Icons.notifications_none_rounded,
+                        tieuDe: 'Chưa có cảnh báo',
+                        moTa: 'Đo ra chỗ nào trồng quá dày hoặc quá thưa thì '
+                            'app sẽ báo ở đây.'),
+                  if (moi.isNotEmpty) ..._nhom('Chưa xem (${moi.length})', moi),
+                  if (cu.isNotEmpty) ..._nhom('Đã xem', cu),
+                ],
+              ),
             ),
     );
   }
 
-  Widget _trong() => ListView(
-        children: [
-          const SizedBox(height: 110),
-          Center(
-            child: Container(
-              width: 104,
-              height: 104,
-              decoration: const BoxDecoration(
-                  color: Mau.laNhat, shape: BoxShape.circle),
-              child: const Icon(Icons.verified_rounded,
-                  size: 52, color: Mau.laVua),
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Text('Không có cảnh báo',
-              style: Chu.tieuDeLon, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 40),
-            child: Text(
-              'Các khu vực đã đo đều có mật độ trong khoảng hợp lý',
-              style: Chu.phu,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      );
+  Widget _khongTaiDuoc() => _ds.isEmpty
+      ? TrangTrong(
+          icon: Icons.cloud_off_rounded,
+          tieuDe: 'Không tải được cảnh báo',
+          moTa: 'Kiểm tra máy chủ đã bật và điện thoại cùng Wi-Fi.',
+          nut: OutlinedButton(onPressed: taiLai, child: const Text('Thử lại')))
+      : const Padding(
+          padding: EdgeInsets.only(top: KC.s),
+          child: Text('Chưa cập nhật được, đang hiện danh sách tải lần trước.',
+              style: Chu.phu),
+        );
 
-  Widget _tomTat(int chuaXem) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Mau.terracottaNhat,
-          borderRadius: BorderRadius.circular(Bo.vua),
-          border: Border.all(color: Mau.datBazan.withValues(alpha: 0.28)),
+  List<Widget> _nhom(String ten, List<CanhBao> ds) => [
+        TieuDeMuc(ten),
+        TheMem(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (final (i, c) in ds.indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              _dong(c),
+            ],
+          ]),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                  color: Mau.datBazan,
-                  borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.notifications_active_rounded,
-                  color: Colors.white, size: 21),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '$chuaXem cảnh báo chưa xem',
-                style: const TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF8E4A31)),
-              ),
-            ),
-          ],
-        ),
-      );
+      ];
 
-  Widget _the(CanhBao c) {
-    final mau = Mau.theoTrangThai(c.loai);
-    final t = c.thoiDiem;
-    final khiNao = '${t.day}/${t.month} lúc '
-        '${t.hour.toString().padLeft(2, '0')}:'
-        '${t.minute.toString().padLeft(2, '0')}';
-
-    return Opacity(
-      opacity: c.daXem ? 0.55 : 1,
+  /// Một cảnh báo: ở đâu, dày hay thưa bao nhiêu, nên làm gì.
+  Widget _dong(CanhBao c) {
+    final viec = c.noiDung.indexOf('Nên ');
+    return InkWell(
+      onTap: () => _moLanDo(c),
       child: Padding(
-       padding: const EdgeInsets.only(bottom: KC.m),
-       child: TheMem(
-        onTap: () => _moLanDo(c),
-        padding: EdgeInsets.zero,
-        child: Column(
+        padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Mau.nenTrangThai(c.loai),
-                borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(Bo.lon)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Mau.iconTrangThai(c.loai), color: mau, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      Mau.nhanTrangThai(c.loai),
-                      style: TextStyle(
-                          fontFamily: Chu.font,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color.lerp(mau, Colors.black, 0.2)),
-                    ),
-                  ),
-                  if (!c.daXem)
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                          color: mau, shape: BoxShape.circle),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.grass_rounded, size: 18, color: Mau.chuNhat),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          (c.viTri ?? 'Không thuộc khu vực') +
-                              (c.ghiChu.isEmpty ? '' : ' · ${c.ghiChu}'),
-                          style: Chu.nhan,
-                        ),
-                      ),
-                      Text(khiNao, style: Chu.phu),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(c.noiDung, style: Chu.than),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      _soLieu('${c.soCay}', 'cây'),
-                      const SizedBox(width: 22),
-                      if (c.matDo != null)
-                        _soLieu(c.matDo!.toStringAsFixed(0), 'cây/m²'),
-                      const Spacer(),
-                      if (!c.daXem)
-                        TextButton(
-                          onPressed: () async {
-                            try {
-                              await ApiService.danhDauDaXem(c.id);
-                            } catch (_) {}
-                            await taiLai();
-                            if (mounted) {
-                              KhungChinh.cua(context)?.demCanhBao();
-                            }
-                          },
-                          style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact),
-                          child: const Text('Đã xem'),
-                        ),
-                    ],
-                  ),
+                  Text(c.viTri ?? 'Không thuộc khu vực',
+                      style: Chu.nhan.copyWith(
+                          fontSize: 16,
+                          fontWeight:
+                              c.daXem ? FontWeight.w500 : FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    NhanTrangThai(c.loai),
+                    const SizedBox(width: KC.s),
+                    Expanded(
+                      child: Text(
+                          [
+                            if (c.matDo != null) '${soVN(c.matDo!)} cây/m²',
+                            '${c.soCay} cây',
+                          ].join(' · '),
+                          style: Chu.nhan.copyWith(fontSize: 14)),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  // câu nhận xét dày / thưa đã có ở nhãn, chỉ giữ việc cần làm
+                  Text(viec < 0 ? c.noiDung : c.noiDung.substring(viec),
+                      style: Chu.than.copyWith(fontSize: 15)),
+                  const SizedBox(height: 4),
+                  Text(
+                      [
+                        ngayGio(c.thoiDiem),
+                        if (c.ghiChu.isNotEmpty) c.ghiChu,
+                      ].join(' · '),
+                      style: Chu.phu),
                 ],
               ),
             ),
+            c.daXem
+                ? const SizedBox(width: KC.m)
+                : IconButton(
+                    tooltip: 'Đánh dấu đã xem',
+                    onPressed: () => _daXem(c),
+                    icon: const Icon(Icons.check_rounded, color: Mau.laGia),
+                  ),
           ],
         ),
       ),
-     ),
     );
   }
-
-  Widget _soLieu(String so, String nhan) => Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text(so,
-              style: const TextStyle(
-                  fontFamily: Chu.font,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(width: 4),
-          Text(nhan, style: Chu.phu),
-        ],
-      );
 }

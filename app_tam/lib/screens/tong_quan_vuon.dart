@@ -220,7 +220,7 @@ class _ManHinhTongQuanVuonState extends State<ManHinhTongQuanVuon> {
       decoration: BoxDecoration(
         color: Mau.the,
         borderRadius: BorderRadius.circular(Bo.vua),
-        boxShadow: Bong.mem,
+        border: Border.all(color: Mau.vien),
       ),
       child: Material(
         color: Colors.transparent,

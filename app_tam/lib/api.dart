@@ -250,6 +250,10 @@ class LanDo {
     this.goiY,
   });
 
+  /// Kết quả tạm đếm trên điện thoại, chưa lưu lên máy chủ (ảnh là tệp
+  /// trên máy chứ không phải đường dẫn máy chủ).
+  bool get tam => id == 0;
+
   /// Video quay sẵn và đếm trực tiếp đều là đếm cả khu vực bằng tracking.
   bool get laVideo => nguon == 'video' || nguon == 'truc_tiep';
 
@@ -816,6 +820,7 @@ class ApiService {
       ..fields['so_cay'] = '${l.soCay ?? 0}'
       ..fields['trung_binh_moi_khung'] = '${l.trungBinhMoiKhung ?? 0}'
       ..fields['loai_cay'] = l.loaiCay ?? ''
+      ..fields['che_phu'] = '${l.chePhu ?? -1}'
       ..fields['khu_vuc_id'] = khuVucId?.toString() ?? ''
       ..fields['che_do_dien_tich'] = l.cheDo
       ..fields['chieu_cao_nguoi_cm'] = '${l.chieuCao}'

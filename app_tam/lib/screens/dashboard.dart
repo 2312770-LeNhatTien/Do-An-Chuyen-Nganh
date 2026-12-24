@@ -131,6 +131,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
+        titleSpacing: 20,
         title: const Text('Dashboard'),
         actions: [
           Padding(
@@ -206,7 +207,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                      gradient: Mau.gradientLa,
+                      color: Mau.laGia,
                       borderRadius: BorderRadius.circular(12)),
                   child: const Icon(Icons.dashboard_rounded,
                       color: Colors.white, size: 22),
@@ -240,6 +241,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           _boSoLieu(),
           const SizedBox(height: KC.l),
           _tiLeTrangThai(),
+          const SizedBox(height: KC.l),
         ],
         if (_ds.isNotEmpty) ...[_nutTongQuanVuon(), const SizedBox(height: KC.l)],
         TieuDeMuc('Các khu vực (${_ds.length})'),
@@ -300,7 +302,7 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
           Text(
             can > 0 ? '$can khu cần xử lý' : 'Các khu vực đều ổn',
             style: Chu.nhan.copyWith(
-                fontSize: 14, color: can > 0 ? Mau.datBazan : Mau.laVua),
+                fontSize: 14, color: can > 0 ? Mau.datDam : Mau.laVua),
           ),
         ],
       ),
@@ -343,26 +345,10 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
     final cp = (_tk['che_phu_tb'] as num?)?.toDouble();
     return Container(
       decoration: BoxDecoration(
-        gradient: Mau.gradientLa,
+        color: Mau.laGia,
         borderRadius: BorderRadius.circular(Bo.lon),
-        boxShadow: Bong.noi,
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -40,
-            top: -50,
-            child: Container(
-              width: 170,
-              height: 170,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -394,9 +380,6 @@ class ManHinhDashboardState extends State<ManHinhDashboard> {
                     '${_tk['so_lan_anh'] ?? 0} · ${_tk['so_lan_video'] ?? 0} · ${_tk['so_lan_truc_tiep'] ?? 0}'),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 

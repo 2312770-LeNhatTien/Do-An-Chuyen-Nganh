@@ -18,7 +18,6 @@ import 'dem_truc_tiep_offline.dart';
 import 'huong_dan.dart';
 import 'ket_qua.dart';
 import 'ket_qua_loat.dart';
-import 'ket_qua_offline.dart';
 import 'sua_khu_vuc.dart';
 
 /// Trang chủ "Đếm cây": chọn khu vực rồi chọn cách đếm — quét trực
@@ -196,7 +195,7 @@ class TrangChuState extends State<TrangChu> {
   Future<void> _xuLyLoat(List<XFile> ds) async {
     final cd = await CaiDat.doc();
     final kq = <LanDo>[];
-    final kqOffline = <KetQuaOffline>[];
+    final kqOffline = <LanDo>[];
     final loi = <String>[];
     setState(() {
       _dangXuLy = true;
@@ -256,7 +255,7 @@ class TrangChuState extends State<TrangChu> {
   /// Đếm trên điện thoại từng tệp, lưu vào hàng chờ đồng bộ. [daXong] là
   /// số tệp đã gửi được lên máy chủ trước khi mất mạng.
   Future<void> _xuLyOffline(List<XFile> ds, CaiDat cd,
-      List<KetQuaOffline> kq, List<String> loi,
+      List<LanDo> kq, List<String> loi,
       {int daXong = 0}) async {
     for (var i = 0; i < ds.length; i++) {
       final f = ds[i];
@@ -275,8 +274,7 @@ class TrangChuState extends State<TrangChu> {
                 if (mounted) setState(() => _tienDo = 'Khung $xong / $tong');
               })
             : await DemOffline.dem(tep, _khuVuc, cd);
-        await DongBo.them(r, _khuVuc, cd,
-            tep: tep, nguon: video ? 'video' : 'anh');
+        await DongBo.them(r, _khuVuc, cd, tep: tep);
         kq.add(r);
       } catch (e) {
         if (ds.length == 1 && daXong == 0) {
@@ -292,9 +290,7 @@ class TrangChuState extends State<TrangChu> {
       await Navigator.push(
           context,
           MaterialPageRoute(
-              builder: (_) => ManHinhKetQuaOffline(
-                  kq: kq.first,
-                  tenKhuVuc: _khuVuc?.tenDayDu ?? 'Không chọn khu vực')));
+              builder: (_) => ManHinhKetQua(lanDo: kq.first)));
     } else if (kq.isNotEmpty || loi.isNotEmpty) {
       if (loi.isNotEmpty) baoLoi(context, loi.join('\n'));
       await Navigator.push(context,
@@ -459,6 +455,7 @@ class TrangChuState extends State<TrangChu> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
+        titleSpacing: 20,
         title: const Text('Đếm cây'),
         actions: [
           IconButton(
@@ -782,8 +779,7 @@ class _LuaChonNguon extends StatelessWidget {
       );
 }
 
-/// Nút hành động lớn — mục tiêu chạm rộng cho người đeo găng hoặc tay bẩn.
-/// Nền chuyển màu xanh rêu, hoạ tiết vòng tròn mờ, bóng nổi.
+/// Nút đếm chính, to nhất trang để đeo găng hoặc tay bẩn vẫn bấm trúng.
 class _NutChinh extends StatelessWidget {
   final IconData icon;
   final String nhan, phu;
@@ -797,120 +793,33 @@ class _NutChinh extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(Bo.lon);
-    return Container(
-      height: 156,
-      decoration: BoxDecoration(
-        gradient: Mau.gradientLa,
-        borderRadius: r,
-        boxShadow: Bong.noi,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: r,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            children: [
-              // hoạ tiết trang trí
-              Positioned(
-                right: -30,
-                top: -40,
-                child: Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.06),
-                  ),
-                ),
+  Widget build(BuildContext context) => TheMem(
+        onTap: onTap,
+        mau: Mau.laGia,
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(nhan,
+                      style: Chu.tieuDeLon
+                          .copyWith(fontSize: 24, color: Colors.white)),
+                  const SizedBox(height: 2),
+                  Text(phu,
+                      style: Chu.phu
+                          .copyWith(fontSize: 14.5, color: Colors.white)),
+                ],
               ),
-              Positioned(
-                right: 40,
-                bottom: -60,
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Mau.laNon.withValues(alpha: 0.18),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.fiber_manual_record_rounded,
-                                    size: 10, color: Color(0xFFB8E07F)),
-                                SizedBox(width: 5),
-                                Text('Realtime',
-                                    style: TextStyle(
-                                        fontFamily: Chu.font,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(nhan,
-                              style: const TextStyle(
-                                  fontFamily: Chu.font,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                  color: Colors.white)),
-                          const SizedBox(height: 2),
-                          Text(phu,
-                              style: const TextStyle(
-                                  fontFamily: Chu.font,
-                                  fontSize: 14,
-                                  color: Colors.white70)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            width: 1.5),
-                      ),
-                      child: Icon(icon, size: 40, color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+            Icon(icon, size: 44, color: Colors.white),
+          ],
         ),
-      ),
-    );
-  }
+      );
 }
 
-/// Nút phụ: thẻ sáng, biểu tượng trong ô màu.
+/// Nút phụ: thẻ sáng, biểu tượng ở trên.
 class _NutPhu extends StatelessWidget {
   final Color mau;
   final IconData icon;
@@ -932,19 +841,11 @@ class _NutPhu extends StatelessWidget {
       bo: Bo.lon,
       padding: const EdgeInsets.all(16),
       child: SizedBox(
-        height: 112,
+        height: 98,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: mau.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: mau, size: 25),
-            ),
+            Icon(icon, color: mau, size: 30),
             const Spacer(),
             Text(nhan,
                 style: Chu.nhan.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),

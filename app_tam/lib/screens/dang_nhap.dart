@@ -186,39 +186,15 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // --- đầu trang: nền xanh rêu, hoạ tiết vòng tròn ---
+          // --- đầu trang: nền xanh rêu ---
           Container(
-            height: 250 + tren,
+            height: 220 + tren,
             decoration: const BoxDecoration(
-              gradient: Mau.gradientLa,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+              color: Mau.laGia,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(Bo.lon)),
             ),
             child: Stack(
               children: [
-                Positioned(
-                  right: -50,
-                  top: -30,
-                  child: Container(
-                    width: 220,
-                    height: 220,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.06),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: -40,
-                  bottom: -60,
-                  child: Container(
-                    width: 180,
-                    height: 180,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Mau.laNon.withValues(alpha: 0.18),
-                    ),
-                  ),
-                ),
                 Positioned(
                   top: tren + 6,
                   right: 8,
@@ -230,25 +206,13 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, tren + 36, 24, 24),
+                  padding: EdgeInsets.fromLTRB(24, tren + 24, 24, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 68,
-                        height: 68,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.35),
-                              width: 1.5),
-                        ),
-                        child: const Icon(Icons.grass_rounded,
-                            color: Colors.white, size: 38),
-                      ),
-                      const SizedBox(height: 20),
+                      const Icon(Icons.grass_rounded,
+                          color: Colors.white, size: 44),
+                      const SizedBox(height: 12),
                       const Text('Đếm thân, lá',
                           style: TextStyle(
                               fontFamily: Chu.font,

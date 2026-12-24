@@ -46,7 +46,7 @@ Future<bool> xacNhan(
         TextButton(
           onPressed: () => Navigator.pop(c, true),
           style: TextButton.styleFrom(
-              foregroundColor: nguyHiem ? Mau.datBazan : Mau.laGia),
+              foregroundColor: nguyHiem ? Mau.datDam : Mau.laGia),
           child: Text(nutDongY),
         ),
       ],
@@ -200,11 +200,7 @@ class AnhThuNho extends StatelessWidget {
       width: coi,
       height: coi,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE3EDD3), Color(0xFFC9DAA8)],
-        ),
+        color: Mau.laNhat,
         borderRadius: BorderRadius.circular(bo),
       ),
       child: Icon(iconThay, color: Mau.laVua, size: coi * 0.45),
@@ -323,7 +319,7 @@ class ChonDoan<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: Mau.nenPhu,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Bo.vua),
       ),
       child: Row(
         children: muc.map((m) {
@@ -333,12 +329,11 @@ class ChonDoan<T> extends StatelessWidget {
               onTap: () => onChon(m.$1),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                height: 40,
+                height: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: chon ? Mau.laGia : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: chon ? Bong.mem : null,
+                  borderRadius: BorderRadius.circular(Bo.nho),
                 ),
                 child: Text(m.$2,
                     style: TextStyle(

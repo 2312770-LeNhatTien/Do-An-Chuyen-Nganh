@@ -295,7 +295,7 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                      gradient: Mau.gradientLa,
+                      color: Mau.laGia,
                       borderRadius: BorderRadius.circular(12)),
                   child:
                       const Icon(Icons.dashboard_rounded, color: Colors.white),
@@ -330,7 +330,7 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
         decoration: BoxDecoration(
           color: chon ? Mau.laGia : Mau.the,
           borderRadius: BorderRadius.circular(Bo.vua),
-          boxShadow: chon ? Bong.noi : Bong.mem,
+          border: Border.all(color: chon ? Mau.laGia : Mau.vien),
         ),
         child: Material(
           color: Colors.transparent,
@@ -467,7 +467,7 @@ class _ManHinhXuatBaoCaoState extends State<ManHinhXuatBaoCao> {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
               decoration: const BoxDecoration(
-                gradient: Mau.gradientLa,
+                color: Mau.laGia,
                 borderRadius:
                     BorderRadius.vertical(top: Radius.circular(Bo.lon)),
               ),

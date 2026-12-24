@@ -209,7 +209,7 @@ class _ManHinhVuonState extends State<ManHinhVuon> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                      gradient: Mau.gradientLa,
+                      color: Mau.laGia,
                       borderRadius: BorderRadius.circular(12)),
                   child: const Icon(Icons.yard_rounded, color: Colors.white),
                 ),

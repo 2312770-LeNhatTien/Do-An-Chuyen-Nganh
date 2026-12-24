@@ -239,10 +239,11 @@ class TestDongBo(CsdlTam):
         """Dem truc tiep offline: app gui so lieu, may chu tu danh gia nguong."""
         kq = main._luu_truc_tiep_offline(
             ma="b1b2c3d4e5f6", luc_chup=None, so_cay=40, trung_binh=8.0,
-            loai_cay="xa_lach", khu_vuc_id="", anh_bgr=None, nguoi_do_id=1,
+            loai_cay="xa_lach", che_phu=42.0, khu_vuc_id="", anh_bgr=None, nguoi_do_id=1,
             che_do_dien_tich="nhap_tay", chieu_cao_nguoi_cm=165, dien_tich_m2=0.5)
         self.assertEqual(kq["nguon"], "truc_tiep")
         self.assertEqual(kq["so_cay"], 40)
+        self.assertEqual(kq["do_che_phu"], 42.0)
         self.assertEqual(kq["mat_do"], 16.0)          # 8 cay moi khung / 0,5 m2
         self.assertTrue(kq["chi_tiet"]["dem_tren_dien_thoai"])
         self.assertIn(kq["trang_thai"], ("thua", "dat", "day"))

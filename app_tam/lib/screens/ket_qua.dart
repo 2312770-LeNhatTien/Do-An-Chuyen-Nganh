@@ -1,19 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../ve_offline.dart';
 import '../widgets/chon_khu_vuc.dart';
 import '../widgets/chung.dart';
-import '../widgets/goi_y.dart';
 import '../widgets/xem_video.dart';
 
-/// Màn hình kết quả một lần đo — dùng cho cả kết quả vừa đo xong lẫn khi
-/// mở lại một lần đo cũ trong lịch sử.
+/// Màn hình kết quả một lần đo: vừa đo xong, mở lại từ lịch sử, hoặc đếm
+/// trên điện thoại lúc không có mạng ([LanDo.tam]).
 ///
-/// Điểm nhấn: khối trên tràn hết mép màn hình và đổi màu theo trạng thái
-/// mật độ. Người dùng đứng ngoài nắng cầm máy lên là thấy ngay một mảng
-/// màu — xanh là ổn, nâu là dày, vàng là thưa — chưa cần đọc chữ.
+/// Khối đầu đổi màu theo trạng thái mật độ (xanh vừa, đỏ dày, vàng thưa) để
+/// đứng ngoài nắng nhìn là biết ngay. Khối này cuộn cùng nội dung, chỉ thanh
+/// tên khu vực ở trên cùng đứng yên.
 class ManHinhKetQua extends StatefulWidget {
   final LanDo lanDo;
   const ManHinhKetQua({super.key, required this.lanDo});
@@ -136,173 +138,140 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
   Widget build(BuildContext context) {
     final kq = _kq;
     final mau = Mau.dauTrangThai(kq.trangThai);
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: mau),
-      child: Scaffold(
-        backgroundColor: Mau.nen,
-        body: Column(
-          children: [
-            _khoiTren(kq, mau),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-                children: [
-                  _thongTinPhu(kq),
-                  const SizedBox(height: 18),
-                  if (kq.laVideo) ..._phanVideo(kq) else ..._phanAnh(kq),
-                  const SizedBox(height: 26),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Xong'),
-                  ),
+    return Scaffold(
+      appBar: _thanhTren(kq, mau),
+      body: ListView(
+        padding: EdgeInsets.only(
+            bottom: 24 + MediaQuery.of(context).padding.bottom),
+        children: [
+          _khoiDau(kq, mau),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (kq.tam) ...[_nhacOffline(), const SizedBox(height: KC.l)],
+                if (kq.laVideo) ..._phanVideo(kq) else ..._phanAnh(kq),
+                const SizedBox(height: KC.l),
+                _thongTinPhu(kq),
+                if (kq.laVideo) ...[
+                  const SizedBox(height: KC.l),
+                  _thongTinTracking(kq),
                 ],
-              ),
+                const SizedBox(height: KC.xl),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Xong'),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   // -------------------------------------------------------------------
-  // KHỐI MÀU PHÍA TRÊN
+  // THANH TRÊN CÙNG VÀ KHỐI ĐẦU
   // -------------------------------------------------------------------
 
-  Widget _khoiTren(LanDo kq, Color mau) {
-    final dem = MediaQuery.of(context).padding.top;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [mau, Color.lerp(mau, Colors.black, 0.28)!],
+  AppBar _thanhTren(LanDo kq, Color mau) => AppBar(
+        backgroundColor: mau,
+        foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        toolbarHeight: 52,
+        titleSpacing: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          tooltip: 'Đóng',
+          icon: const Icon(Icons.close_rounded),
         ),
-        borderRadius:
-            const BorderRadius.vertical(bottom: Radius.circular(32)),
-        boxShadow: [
-          BoxShadow(
-              color: mau.withValues(alpha: 0.35),
-              blurRadius: 24,
-              offset: const Offset(0, 10)),
-        ],
-      ),
-      padding: EdgeInsets.fromLTRB(24, dem + 6, 12, 24),
+        title: Text(kq.viTri,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Chu.nhan.copyWith(fontSize: 16, color: Colors.white)),
+        actions: kq.tam
+            ? null
+            : [
+                IconButton(
+                  onPressed: _sua,
+                  tooltip: 'Sửa khu vực, ghi chú',
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                if (ApiService.duocXoa(kq))
+                  IconButton(
+                    onPressed: _xoa,
+                    tooltip: 'Xoá lần đo',
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+              ],
+      );
+
+  /// Số cây, mật độ, nhận xét. Gọn trong khoảng một phần tư màn hình.
+  Widget _khoiDau(LanDo kq, Color mau) {
+    final trang = Chu.than.copyWith(color: Colors.white, fontSize: 15, height: 1.4);
+    // máy chủ ghi "Đếm được N cây trên cả khu vực." ở đầu, số đã hiện to rồi
+    final nhanXet = kq.thongBao.replaceFirst(
+        RegExp(r'^Đếm được \d+ cây trên cả khu vực\.? ?'), '');
+    return Container(
+      color: mau,
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        kq.viTri,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontFamily: Chu.font,
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(Mau.nhanNgan(kq.trangThai),
-                          style: const TextStyle(
-                              fontFamily: Chu.font,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: _sua,
-                tooltip: 'Sửa khu vực, ghi chú',
-                icon: const Icon(Icons.edit_outlined,
-                    color: Colors.white, size: 25),
-              ),
-              if (ApiService.duocXoa(kq))
-                IconButton(
-                  onPressed: _xoa,
-                  tooltip: 'Xoá lần đo',
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: Colors.white, size: 26),
-                ),
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                tooltip: 'Đóng',
-                icon: const Icon(Icons.close_rounded,
-                    color: Colors.white, size: 29),
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
               Text('${kq.soCay}',
-                  style: Chu.conSoLon.copyWith(color: Colors.white)),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 17, left: 10),
-                child: Text('cây',
-                    style: TextStyle(
-                        fontFamily: Chu.font,
-                        fontSize: 29,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
+                  style: Chu.conSoLon.copyWith(fontSize: 48, color: Colors.white)),
+              const SizedBox(width: 6),
+              Text('cây', style: Chu.tieuDe.copyWith(color: Colors.white)),
+              const SizedBox(width: KC.m),
+              Expanded(
+                child: Text(
+                  kq.matDo == null
+                      ? 'Chưa có mật độ'
+                      : '${kq.laVideo ? 'TB ' : ''}${soVN(kq.matDo!)} cây/m²',
+                  textAlign: TextAlign.right,
+                  style: Chu.tieuDe.copyWith(color: Colors.white),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          if (kq.matDo != null)
-            Text(
-              kq.laVideo
-                  ? 'Trung bình ${kq.matDo!.toStringAsFixed(0)} cây mỗi mét vuông'
-                  : '${kq.matDo!.toStringAsFixed(0)} cây trên mỗi mét vuông',
-              style: const TextStyle(
-                  fontFamily: Chu.font,
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white),
-            )
-          else
-            const Text('Chưa tính được mật độ',
-                style: TextStyle(
-                    fontFamily: Chu.font, fontSize: 17, color: Colors.white70)),
-          const SizedBox(height: 6),
-          Text(kq.thongBao,
-              style: const TextStyle(
-                  fontFamily: Chu.font,
-                  fontSize: 16,
-                  color: Colors.white,
-                  height: 1.4)),
-          if (kq.goiY != null && kq.goiY!.hanhDong != 'giu') ...[
-            const SizedBox(height: 12),
-            TheGoiY(kq.goiY!, nenToi: true),
+          if (nhanXet.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(nhanXet, style: trang),
           ],
+          if (kq.goiY != null && kq.goiY!.hanhDong != 'giu')
+            Text(kq.goiY!.noiDung,
+                style: trang.copyWith(fontWeight: FontWeight.w700)),
           if (kq.matDo != null && kq.nguongMax > 0) ...[
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: _thanhMucDo(kq),
-            ),
+            const SizedBox(height: 10),
+            _thanhMucDo(kq),
           ],
         ],
       ),
     );
   }
+
+  Widget _nhacOffline() => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 20, color: Mau.chuNhat),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _kq.nguon == 'truc_tiep'
+                  ? 'Đếm trên điện thoại nên có thể lệch vài cây. Có mạng app '
+                      'sẽ gửi số liệu này lên máy chủ.'
+                  : 'Đếm trên điện thoại nên có thể lệch vài cây. Có mạng app '
+                      'sẽ gửi lên để máy chủ đếm lại.',
+              style: Chu.phu,
+            ),
+          ),
+        ],
+      );
 
   /// Thanh cho thấy mật độ hiện tại nằm ở đâu so với khoảng khuyến nghị.
   Widget _thanhMucDo(LanDo kq) {
@@ -314,20 +283,20 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
     return LayoutBuilder(builder: (_, bc) {
       final w = bc.maxWidth;
       return SizedBox(
-        height: 40,
+        height: 42,
         child: Stack(children: [
           Positioned(
-            top: 11,
+            top: 8,
             child: Container(
               width: w,
               height: 8,
               decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: Colors.black26,
                   borderRadius: BorderRadius.circular(4)),
             ),
           ),
           Positioned(
-            top: 11,
+            top: 8,
             left: w * vt(min),
             child: Container(
               width: (w * (vt(max) - vt(min))).clamp(3.0, w),
@@ -338,7 +307,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
             ),
           ),
           Positioned(
-            top: 3,
+            top: 0,
             left: (w * vt(kq.matDo!) - 3).clamp(0.0, w - 6),
             child: Container(
               width: 6,
@@ -353,7 +322,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
             left: (w * vt(min) - 6).clamp(0.0, (w - 140).clamp(0.0, w)),
             child: Text('Vừa: ${soGon(min)}–${soGon(max)} cây/m²',
                 style: const TextStyle(
-                    fontFamily: Chu.font, fontSize: 12, color: Colors.white70)),
+                    fontFamily: Chu.font, fontSize: 12.5, color: Colors.white)),
           ),
         ]),
       );
@@ -373,14 +342,13 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
             _dong(
                 'Độ che phủ',
                 '${kq.doChePhu!.toStringAsFixed(0)}%',
-                'Phần trăm mặt đất được lá phủ, tính từ vùng mô hình '
-                    'khoanh. Tăng dần khi cây lớn.'),
+                'Phần mặt đất bị lá che, tăng dần khi cây lớn.'),
           if (kq.ghiChu.isNotEmpty) _dong('Ghi chú', kq.ghiChu),
           _dong('Cách đo', kq.tenNguon),
           if (kq.tenLoaiRau != null) _dong('Loại cây', kq.tenLoaiRau!),
           if (kq.dienTich != null)
             _dong('Diện tích khung hình',
-                '${kq.dienTich!.toStringAsFixed(2)} m² (ước tính)'),
+                '${soVN(kq.dienTich!, 2)} m² (ước tính)'),
           _dong('Thời điểm', ngayGio(kq.thoiDiem)),
           if (kq.nguoiDo != null) _dong('Người đo', kq.nguoiDo!),
         ],
@@ -450,37 +418,32 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
     ];
   }
 
-  Widget _anhPhongTo(String duongDan) => Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Bo.lon),
-          boxShadow: Bong.mem,
-        ),
-        child: ClipRRect(
-        borderRadius: BorderRadius.circular(Bo.lon),
+  Widget _anhPhongTo(String duongDan) => ClipRRect(
+        borderRadius: BorderRadius.circular(Bo.vua),
         child: InteractiveViewer(
           maxScale: 5,
-          child: Image.network(
-            ApiService.urlTep(duongDan),
-            fit: BoxFit.contain,
-            loadingBuilder: (_, con, tienDo) => tienDo == null
-                ? con
-                : Container(
-                    height: 260,
-                    color: Mau.nenPhu,
-                    alignment: Alignment.center,
-                    child: const CircularProgressIndicator(),
-                  ),
-            errorBuilder: (_, __, ___) => Container(
-              height: 160,
-              color: Mau.nenPhu,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(20),
-              child: const Text('Không tải được ảnh từ máy chủ',
-                  style: Chu.phu, textAlign: TextAlign.center),
-            ),
-          ),
+          child: _kq.tam
+              ? Image.file(File(duongDan), errorBuilder: _loiAnh)
+              : Image.network(
+                  ApiService.urlTep(duongDan),
+                  loadingBuilder: (_, con, tienDo) => tienDo == null
+                      ? con
+                      : Container(height: 260, color: Mau.nenPhu),
+                  errorBuilder: _loiAnh,
+                ),
         ),
-        ),
+      );
+
+  Widget _loiAnh(BuildContext context, Object loi, StackTrace? vet) =>
+      Container(
+        height: 160,
+        color: Mau.nenPhu,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(20),
+        child: Text(
+            _kq.tam ? 'Không mở được ảnh' : 'Không tải được ảnh từ máy chủ',
+            style: Chu.phu,
+            textAlign: TextAlign.center),
       );
 
   Widget _chuyenCheDoXem() => ChonDoan<bool>(
@@ -513,10 +476,9 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
         children: [
           Text(nhanXet, style: Chu.than),
           const SizedBox(height: 12),
-          // cùng màu với bản đồ máy chủ vẽ (ve_ket_qua.py)
-          _oMau(const Color(0xFFFACD46), 'Vàng · Thưa', thua),
-          _oMau(const Color(0xFF6ECD6E), 'Xanh · Vừa', dat),
-          _oMau(const Color(0xFFEB6464), 'Đỏ · Dày', day),
+          _oMau(mauThua, 'Vàng · Thưa', thua),
+          _oMau(mauDat, 'Xanh · Vừa', dat),
+          _oMau(mauDay, 'Đỏ · Dày', day),
           const SizedBox(height: 8),
           const Text(
             'Mật độ được ước tính tại từng chỗ dựa trên khoảng cách giữa các '
@@ -571,36 +533,41 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
         const Text('Cây được nhận ra', style: Chu.tieuDe),
         const SizedBox(height: 10),
         _anhPhongTo(khung[_khungDangXem.clamp(0, khung.length - 1)]),
-        const SizedBox(height: 10),
-        Row(
-          children: List.generate(khung.length, (i) {
-            final chon = i == _khungDangXem;
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i < khung.length - 1 ? 8 : 0),
-                child: GestureDetector(
-                  onTap: () => setState(() => _khungDangXem = i),
+        if (khung.length > 1) _chonKhung(khung.length),
+        const SizedBox(height: KC.m),
+      ],
+      if (doan.isNotEmpty) _matDoTheoDoan(doan, kq),
+    ];
+  }
+
+  /// Các vạch để đổi khung hình, vùng chạm cao 40 cho dễ bấm.
+  Widget _chonKhung(int n) => Row(
+        children: List.generate(
+          n,
+          (i) => Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == _khungDangXem,
+              label: 'Khung ${i + 1}',
+              child: InkWell(
+                onTap: () => setState(() => _khungDangXem = i),
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Container(
-                    height: 8,
+                    height: 6,
                     decoration: BoxDecoration(
-                      color: chon ? Mau.laGia : Mau.nenSau,
+                      color: i == _khungDangXem ? Mau.laGia : Mau.nenSau,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),
               ),
-            );
-          }),
+            ),
+          ),
         ),
-        const SizedBox(height: 20),
-      ],
-      if (doan.isNotEmpty) ...[
-        _matDoTheoDoan(doan, kq),
-        const SizedBox(height: 18),
-      ],
-      _thongTinTracking(kq),
-    ];
-  }
+      );
 
   /// Mật độ đầu / giữa / cuối khu vực: thấy đoạn nào thưa, đoạn nào dày.
   Widget _matDoTheoDoan(List doan, LanDo kq) {
@@ -634,7 +601,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
               child: Row(
                 children: [
                   SizedBox(
-                      width: 84,
+                      width: 88,
                       child: Text('${d['ten'] ?? ''}', style: Chu.than)),
                   Expanded(
                     child: LayoutBuilder(
@@ -654,7 +621,7 @@ class _ManHinhKetQuaState extends State<ManHinhKetQua> {
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 64,
+                    width: 84,
                     child: Text('${v.toStringAsFixed(0)} cây/m²',
                         textAlign: TextAlign.right, style: Chu.nhan),
                   ),

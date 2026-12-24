@@ -116,7 +116,8 @@ async function moTrang() {
     else a.removeAttribute("aria-current");
   });
   const nd = document.getElementById("noi-dung");
-  nd.replaceChildren(el("p", { lop: "phu" }, "Đang tải…"));
+  nd.replaceChildren(el("div", { lop: "cho-tai", role: "status", "aria-label": "Đang tải" },
+    el("span"), el("span"), el("span")));
   try {
     nd.replaceChildren(...(await TRANG[ten]()));
   } catch (err) {
@@ -143,7 +144,7 @@ async function veTongQuan() {
       oSo(d.so_lan_do, "lần đo"),
       oSo(d.canh_bao_chua_xem, "cảnh báo chưa xem", null, d.canh_bao_chua_xem > 0)),
     el("div", { lop: "hai-cot" }, bieuDoNgay(d.theo_ngay), tiLeTrangThai(d.trang_thai)),
-    el("div", { lop: "the" }, el("h3", {}, "Lần đo mới nhất"), bangLanDo(d.lan_do_gan_day)),
+    el("h3", { lop: "ten-bang" }, "Lần đo mới nhất"), bangLanDo(d.lan_do_gan_day),
   ];
 }
 
@@ -181,18 +182,18 @@ function tiLeTrangThai(tt) {
 }
 
 function bangLanDo(ds) {
-  if (!ds.length) return el("p", { lop: "trong" }, "Chưa có lần đo nào.");
+  if (!ds.length) return el("div", { lop: "bang-bao" }, el("p", { lop: "trong" }, "Chưa có lần đo nào."));
   return el("div", { lop: "bang-bao" }, el("table", {},
     el("thead", {}, el("tr", {}, ["Thời gian", "Người đo", "Khu vực", "Loại cây", "Nguồn"].map((t) => el("th", {}, t)),
       el("th", { lop: "so" }, "Số cây"), el("th", { lop: "so" }, "Mật độ"), el("th", {}, "Tình trạng"))),
     el("tbody", {}, ds.map((l) => el("tr", {},
-      el("td", { lop: "so" }, ngayGio(l.thoi_diem)),
+      el("td", {}, ngayGio(l.thoi_diem)),
       el("td", {}, l.nguoi_do || "—"),
       el("td", {}, l.ten_khu_vuc ? (l.ten_vuon ? `${l.ten_vuon} · ${l.ten_khu_vuc}` : l.ten_khu_vuc) : "Không thuộc khu vực"),
       el("td", {}, l.ten_loai_rau || "—"),
       el("td", {}, TEN_NGUON[l.nguon] || l.nguon),
       el("td", { lop: "so" }, so(l.so_cay)),
-      el("td", { lop: "so" }, l.mat_do === null ? "—" : `${so(l.mat_do, 1)} cây/m²`),
+      el("td", { lop: "so" }, l.mat_do === null ? "—" : `${Number(l.mat_do).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} cây/m²`),
       el("td", {}, nhanTT(l.trang_thai)))))));
 }
 

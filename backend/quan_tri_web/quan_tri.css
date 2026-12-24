@@ -8,6 +8,7 @@
   --la-vua: #55773a;
   --la-nhat: #dde8c9;
   --dat: #5e8c3a;
+  --chu-dat: #46692c;
   --nen-dat: #e3edd3;
   --day: #d63a2b;
   --nen-day: #f9dcd8;
@@ -68,12 +69,19 @@ button, input, select { font: inherit; color: inherit; }
 /* ---- o nhap ---- */
 label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
 input, select {
-  border: 1px solid var(--vien);
+  border: 1px solid #c4bca8;
   background: #fff;
   border-radius: 8px;
   padding: 9px 11px;
   font-weight: 400;
   font-size: 15px;
+  min-height: 42px;
+}
+input::placeholder { color: var(--chu-nhat); }
+select {
+  appearance: none;
+  padding-right: 34px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236e6a60' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 12px center;
 }
 .loi { color: var(--do); margin: 0; min-height: 1.5em; font-size: 14px; }
 
@@ -91,7 +99,7 @@ input, select {
   width: 100%; max-width: 360px;
   background: var(--the);
   border: 1px solid var(--vien);
-  border-radius: 16px;
+  border-radius: var(--bo);
   padding: 32px 28px;
   display: grid; gap: 14px;
 }
@@ -120,35 +128,37 @@ nav a[aria-current="page"] { background: var(--the); color: var(--la-gia); }
 .toi .nut.nhat { color: #e8efdc; justify-self: start; padding-left: 0; }
 .toi .nut.nhat:hover { background: transparent; color: #fff; text-decoration: underline; }
 
-.noi-dung { padding: 28px 32px 48px; max-width: 1180px; width: 100%; min-width: 0; }
+.noi-dung { padding: 28px 36px 48px; max-width: 1480px; width: 100%; min-width: 0; }
 .noi-dung:focus { outline: none; }
 .dau-trang { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .dau-trang h2 { font-size: 26px; }
 
 /* ---- the so lieu ---- */
-.luoi-so { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
-.o-so {
+/* mot dai chung, cac o ngan bang duong ke cho do roi */
+.luoi-so {
+  display: grid; grid-template-columns: 1.5fr repeat(3, 1fr) 1.3fr;
   background: var(--the); border: 1px solid var(--vien); border-radius: var(--bo);
-  padding: 14px 16px;
+  margin-bottom: 16px; overflow: hidden;
 }
-.o-so .gia-tri { font-size: 28px; font-weight: 700; display: block; }
+.o-so { padding: 14px 20px; box-shadow: -1px -1px 0 var(--vien); }
+.o-so .gia-tri { font-size: 26px; font-weight: 700; display: block; line-height: 1.3; }
 .o-so .nhan { color: var(--chu-nhat); font-size: 14px; }
 .o-so.canh-bao .gia-tri { color: var(--chu-day); }
 
-.hai-cot { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+.hai-cot { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 28px; }
 .the {
   background: var(--the); border: 1px solid var(--vien); border-radius: var(--bo);
   padding: 18px 20px;
 }
-.the h3 { font-size: 16px; margin-bottom: 14px; }
+.the h3, .ten-bang { font-size: 17px; margin-bottom: 14px; }
 
 /* bieu do cot 14 ngay */
 .bieu-do { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 170px; }
 .cot { display: grid; grid-template-rows: auto 1fr auto; height: 100%; text-align: center; gap: 4px; }
 .cot .gt { font-size: 12px; color: var(--chu-nhat); min-height: 18px; }
-.cot .than-cot { align-self: end; background: var(--la-vua); border-radius: 4px 4px 0 0; min-height: 2px; }
+.cot .than-cot { align-self: end; justify-self: center; width: min(100%, 34px); background: var(--la-vua); border-radius: 4px 4px 0 0; min-height: 2px; }
 .cot .than-cot.rong { background: var(--vien); }
-.cot .ngay { font-size: 11px; color: var(--chu-nhat); }
+.cot .ngay { font-size: 12px; color: var(--chu-nhat); }
 
 /* thanh ti le trang thai */
 .thanh-ti-le { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--vien); margin-bottom: 14px; }
@@ -164,6 +174,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--vien); vertical-align: middle; }
 th { font-size: 13px; color: var(--chu-nhat); font-weight: 600; background: var(--nen-phu); white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fbf8f0; }
 td.so, th.so { text-align: right; }
 .thao-tac { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .dong-ten b { display: block; }
@@ -173,7 +184,7 @@ td.so, th.so { text-align: right; }
   display: inline-block; padding: 2px 10px; border-radius: 999px;
   font-size: 13px; font-weight: 600; white-space: nowrap;
 }
-.nhan-mau.dat { background: var(--nen-dat); color: var(--dat); }
+.nhan-mau.dat { background: var(--nen-dat); color: var(--chu-dat); }
 .nhan-mau.day { background: var(--nen-day); color: var(--chu-day); }
 .nhan-mau.thua { background: var(--nen-thua); color: var(--chu-thua); }
 .nhan-mau.xam { background: var(--nen-phu); color: var(--chu-nhat); }
@@ -184,15 +195,22 @@ td.so, th.so { text-align: right; }
 
 /* ---- hop thoai ---- */
 dialog {
-  border: 0; border-radius: 16px; padding: 0; width: min(440px, calc(100vw - 32px));
+  border: 0; border-radius: var(--bo); padding: 0; width: min(440px, calc(100vw - 32px));
   background: var(--the); color: var(--chu);
-  box-shadow: 0 20px 50px rgba(34, 40, 29, .25);
+  box-shadow: 0 8px 24px rgba(34, 40, 29, .2);
 }
 dialog::backdrop { background: rgba(34, 40, 29, .4); }
 dialog form { padding: 24px; display: grid; gap: 14px; }
 dialog h3 { font-size: 19px; }
 .hang-nut { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .hai-o { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ---- dang tai: may dong mo giu cho ---- */
+.cho-tai { display: grid; gap: 12px; }
+.cho-tai span { height: 56px; border-radius: var(--bo); background: var(--nen-phu); animation: nhap-nhay 1.2s ease-in-out infinite alternate; }
+.cho-tai span:first-child { width: 260px; height: 34px; }
+.cho-tai span:last-child { height: 260px; }
+@keyframes nhap-nhay { to { opacity: .5; } }
 
 /* ---- thong bao ---- */
 .thong-bao {
@@ -206,17 +224,22 @@ dialog h3 { font-size: 19px; }
 /* ---- man hinh hep ---- */
 @media (max-width: 960px) {
   .luoi-so { grid-template-columns: repeat(3, 1fr); }
+  .o-so:last-child { grid-column: span 2; }
   .hai-cot { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .khung { grid-template-columns: 1fr; }
   .thanh-ben { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 14px; gap: 10px; }
-  nav { grid-auto-flow: column; }
+  nav { grid-auto-flow: column; order: 3; width: 100%; justify-content: start; }
   .toi { margin: 0 0 0 auto; grid-auto-flow: column; align-items: center; }
   .noi-dung { padding: 20px 16px 40px; }
   .luoi-so { grid-template-columns: repeat(2, 1fr); }
-  .bieu-do .ngay { font-size: 9px; }
+  .o-so:last-child { grid-column: auto; }
+  .o-so:first-child { grid-column: span 2; }
+  .nut, .nut.nho-nut, nav a { min-height: 44px; }
+  .bieu-do { gap: 3px; }
+  .cot .ngay { font-size: 11px; }
   table { min-width: 760px; }
   td { white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { .thong-bao { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .thong-bao { transition: none; } .cho-tai span { animation: none; } }

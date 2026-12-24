@@ -13,6 +13,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/khung_dem.dart';
+import '../widgets/ve_cay.dart';
 import 'cai_dat.dart';
 import 'ket_qua.dart';
 
@@ -38,14 +40,12 @@ class ManHinhDemTrucTiep extends StatefulWidget {
   State<ManHinhDemTrucTiep> createState() => _ManHinhDemTrucTiepState();
 }
 
-enum _TrangThai { dangMoCamera, sanSang, dangKetNoi, dangDem, dangLuu }
-
 class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   CameraController? _cam;
   WebSocketChannel? _kenh;
   StreamSubscription? _nghe;
 
-  _TrangThai _tt = _TrangThai.dangMoCamera;
+  BuocDem _tt = BuocDem.dangMo;
   String? _loi;
 
   /// Kết quả khung hình gần nhất máy chủ trả về, dùng để vẽ viền cây.
@@ -123,7 +123,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       }
       setState(() {
         _cam = cam;
-        _tt = _TrangThai.sanSang;
+        _tt = BuocDem.sanSang;
       });
     } on CameraException catch (e) {
       if (!mounted) return;
@@ -142,9 +142,9 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   // -------------------------------------------------------------------
 
   Future<void> _batDau() async {
-    if (_tt != _TrangThai.sanSang) return;
+    if (_tt != BuocDem.sanSang) return;
     setState(() {
-      _tt = _TrangThai.dangKetNoi;
+      _tt = BuocDem.dangKetNoi;
       _loi = null;
       _khung = null;
       _tong = 0;
@@ -184,7 +184,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       await _dongKenh();
       if (!mounted) return;
       setState(() {
-        _tt = _TrangThai.sanSang;
+        _tt = BuocDem.sanSang;
         // lỗi máy chủ trả về (dạng chữ) thì hiện nguyên văn
         _loi = e is String
             ? e
@@ -201,7 +201,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
     } catch (_) {}
 
     if (!mounted) return;
-    setState(() => _tt = _TrangThai.dangDem);
+    setState(() => _tt = BuocDem.dangDem);
     _dongHo
       ..reset()
       ..start();
@@ -211,7 +211,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       await _dongKenh();
       if (!mounted) return;
       setState(() {
-        _tt = _TrangThai.sanSang;
+        _tt = BuocDem.sanSang;
         _loi = 'Không lấy được hình từ camera: $e';
       });
     }
@@ -284,11 +284,11 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
     if (!(_choKetQua?.isCompleted ?? true)) {
       _choKetQua!.completeError('Mất kết nối trước khi nhận kết quả');
     }
-    if (_tt == _TrangThai.dangDem && mounted) {
+    if (_tt == BuocDem.dangDem && mounted) {
       _dungCamera();
       WakelockPlus.disable();
       setState(() {
-        _tt = _TrangThai.sanSang;
+        _tt = BuocDem.sanSang;
         _loi = 'Mất kết nối với máy chủ. Lần đếm này chưa được lưu.';
       });
     }
@@ -311,7 +311,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   /// Chỉ gửi khi số khung đang chờ chưa đủ, còn lại bỏ qua.
   void _nhanKhungCamera(CameraImage anh) {
     final kenh = _kenh;
-    if (_tt != _TrangThai.dangDem || kenh == null) return;
+    if (_tt != BuocDem.dangDem || kenh == null) return;
     final bayGio = _dongHo.elapsedMilliseconds;
     // máy chủ im lặng quá 5 giây (mất gói tin) thì gửi lại từ đầu
     if (_dangCho >= _toiDaDangCho && bayGio - _guiLuc > 5000) _dangCho = 0;
@@ -321,7 +321,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
     _guiLuc = bayGio;
     // đóng gói ở isolate riêng, luồng giao diện rảnh nên camera không giật
     _dongGoiRieng(anh, _cam!.description.sensorOrientation).then((goi) {
-      if (goi == null || _tt != _TrangThai.dangDem || _kenh != kenh) {
+      if (goi == null || _tt != BuocDem.dangDem || _kenh != kenh) {
         _xongKhung();
         return;
       }
@@ -390,8 +390,8 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   // -------------------------------------------------------------------
 
   Future<void> _dung() async {
-    if (_tt != _TrangThai.dangDem) return;
-    setState(() => _tt = _TrangThai.dangLuu);
+    if (_tt != BuocDem.dangDem) return;
+    setState(() => _tt = BuocDem.dangLuu);
     await _dungCamera();
 
     // chờ máy chủ trả lời nốt các khung đã gửi (tối đa 5 giây)
@@ -422,7 +422,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       await _dongKenh();
       if (!mounted) return;
       setState(() {
-        _tt = _TrangThai.sanSang;
+        _tt = BuocDem.sanSang;
         _loi = 'Không lưu được kết quả: $e';
       });
     }
@@ -446,7 +446,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
       ),
     );
     if (bo != true || !mounted) return;
-    setState(() => _tt = _TrangThai.sanSang);
+    setState(() => _tt = BuocDem.sanSang);
     await _dungCamera();
     await WakelockPlus.disable();
     await _dongKenh(); // máy chủ thấy ngắt kết nối thì bỏ, không lưu
@@ -458,14 +458,14 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
   // -------------------------------------------------------------------
 
   bool get _dangBan =>
-      _tt == _TrangThai.dangDem || _tt == _TrangThai.dangLuu;
+      _tt == BuocDem.dangDem || _tt == BuocDem.dangLuu;
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: !_dangBan,
       onPopInvokedWithResult: (daThoat, _) {
-        if (!daThoat && _tt == _TrangThai.dangDem) _xacNhanThoat();
+        if (!daThoat && _tt == BuocDem.dangDem) _xacNhanThoat();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -474,12 +474,7 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
           body: Stack(
             children: [
               Positioned.fill(child: _xemCamera()),
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 10,
-                left: 14,
-                right: 14,
-                child: _bangSo(),
-              ),
+              Positioned(top: 0, left: 0, right: 0, child: _daiTren()),
               Positioned(left: 0, right: 0, bottom: 0, child: _thanhDuoi()),
             ],
           ),
@@ -504,416 +499,44 @@ class _ManHinhDemTrucTiepState extends State<ManHinhDemTrucTiep> {
           fit: StackFit.expand,
           children: [
             CameraPreview(cam),
-            if (_dangBan) CustomPaint(painter: _VeCay(_khung)),
+            if (_dangBan) CustomPaint(painter: VeCay(_khung)),
           ],
         ),
       ),
     );
   }
 
-  /// Bảng điều khiển trên cùng: kính mờ tối đặt trên camera.
-  /// Khi đếm: tổng số cây thật lớn, bên dưới là trong khung · che phủ · FPS,
-  /// kèm loại cây. Khi chưa đếm: khu vực, loại cây và lời dặn.
-  Widget _bangSo() {
-    final dangDem = _dangBan;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            if (!dangDem) ...[
-              _nutKinh(Icons.close_rounded, () => Navigator.pop(context)),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Text(
-                widget.khuVuc?.ten ?? 'Không chọn khu vực',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    shadows: [Shadow(blurRadius: 8, color: Colors.black54)]),
-              ),
-            ),
-            _chipTrangThai(),
-          ],
-        ),
-        const SizedBox(height: 10),
-        KinhMo(
-          toi: true,
-          bo: Bo.lon,
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-          child: dangDem ? _soLieuDem() : _loiDan(),
-        ),
-      ],
-    );
-  }
-
-  Widget _soLieuDem() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Text('Tổng: ',
-                  style: TextStyle(
-                      fontFamily: Chu.font,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white70)),
-              Text('$_tong',
-                  style: const TextStyle(
-                      fontFamily: Chu.font,
-                      fontSize: 44,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                      color: Color(0xFF9BE870))),
-              const Padding(
-                padding: EdgeInsets.only(left: 6, bottom: 4),
-                child: Text('cây',
-                    style: TextStyle(
-                        fontFamily: Chu.font,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
-              ),
-              const Spacer(),
-              _chipLoaiCay(),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.15)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _oNho('Trong khung', '$_trongKhung'),
-              _oNho('Che phủ', '${_chePhu.toStringAsFixed(0)}%'),
-              _oNho('FPS', _khungMoiGiay.toStringAsFixed(1),
-                  mau: _khungMoiGiay > 0 && _khungMoiGiay < 2
-                      ? const Color(0xFFFFD166)
-                      : Colors.white),
-            ],
-          ),
-          if (_nguongKhung > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('đếm sau $_nguongKhung khung',
-                  style: const TextStyle(
-                      fontFamily: Chu.font,
-                      fontSize: 12,
-                      color: Colors.white60)),
-            ),
-        ],
-      );
-
-  Widget _loiDan() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            _chipLoaiCay(),
-            const Spacer(),
-            const Icon(Icons.center_focus_strong_rounded,
-                color: Colors.white70, size: 22),
-          ]),
-          const SizedBox(height: 10),
-          const Text(
-              'Đưa máy ra trước cây đầu tiên, giữ thẳng xuống '
-              'mặt đất rồi bấm Bắt đầu.',
-              style: TextStyle(
-                  fontFamily: Chu.font,
-                  fontSize: 14.5,
-                  color: Colors.white,
-                  height: 1.4)),
-        ],
-      );
-
-  Widget _oNho(String nhan, String gt, {Color mau = Colors.white}) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(nhan,
-                style: const TextStyle(
-                    fontFamily: Chu.font, fontSize: 12, color: Colors.white60)),
-            const SizedBox(height: 2),
-            Text(gt,
-                style: TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: mau)),
-          ],
-        ),
-      );
-
-  Widget _chipLoaiCay() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: Mau.laNon.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Mau.laNon.withValues(alpha: 0.6)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.eco_rounded, size: 15, color: Color(0xFFCDEBA8)),
-            const SizedBox(width: 5),
-            Text('Loại cây: ${_tenLoaiCay ?? 'mặc định'}',
-                style: const TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
-          ],
-        ),
-      );
-
-  Widget _chipTrangThai() {
-    final (String chu, Color mau) = switch (_tt) {
-      _TrangThai.dangDem => ('Đang đếm', const Color(0xFFFF5A5A)),
-      _TrangThai.dangLuu => ('Đang lưu', const Color(0xFFFFD166)),
-      _TrangThai.dangKetNoi => ('Đang kết nối', const Color(0xFFFFD166)),
-      _TrangThai.dangMoCamera => ('Đang mở camera', Colors.white70),
-      _TrangThai.sanSang => ('Sẵn sàng', const Color(0xFF9BE870)),
-    };
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        color: Colors.black.withValues(alpha: 0.45),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.fiber_manual_record_rounded, size: 11, color: mau),
-            const SizedBox(width: 5),
-            Text(chu,
-                style: const TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _nutKinh(IconData icon, VoidCallback onTap) => ClipOval(
-        child: Material(
-          color: Colors.black.withValues(alpha: 0.45),
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Icon(icon, color: Colors.white, size: 24),
-            ),
-          ),
-        ),
+  Widget _daiTren() => DaiSoDem(
+        dangDem: _dangBan,
+        tong: _tong,
+        trongKhung: _trongKhung,
+        chePhu: _chePhu,
+        fps: _khungMoiGiay,
+        viTri: widget.khuVuc?.ten ?? 'Không chọn khu vực',
+        loaiCay: _tenLoaiCay ?? 'Loại cây mặc định',
+        ghiChu: _nguongKhung > 0 ? 'đếm sau $_nguongKhung khung' : '',
+        onDong: () => Navigator.pop(context),
       );
 
   Widget _thanhDuoi() {
-    final cham = _tt == _TrangThai.dangDem &&
+    final dem = _tt == BuocDem.dangDem;
+    final cham = dem &&
         _khungMoiGiay > 0 &&
         _khungMoiGiay < 2 &&
         _dongHo.elapsedMilliseconds > 3000;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-          18, 14, 18, MediaQuery.of(context).padding.bottom + 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Colors.black.withValues(alpha: 0.75), Colors.transparent],
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_loi != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Mau.the,
-                borderRadius: BorderRadius.circular(Bo.vua),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.error_outline_rounded,
-                      color: Mau.datBazan, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(_loi!,
-                        style: const TextStyle(
-                            fontFamily: Chu.font,
-                            fontSize: 14,
-                            color: Mau.chu,
-                            height: 1.35)),
-                  ),
-                ],
-              ),
-            ),
-          if (_tt == _TrangThai.dangDem)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                cham
-                    ? 'Máy chủ xử lý chậm, hãy đi chậm hơn nữa'
-                    : 'Đi chậm dọc khu vực · cây viền đỏ có số là đã đếm',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 14,
-                    fontWeight: cham ? FontWeight.w700 : FontWeight.w500,
-                    color: cham ? const Color(0xFFFFD166) : Colors.white),
-              ),
-            ),
-          SizedBox(height: 64, child: _nutChinh()),
-        ],
-      ),
+    return ThanhDuoiDem(
+      buoc: _tt,
+      loi: _loi,
+      nhacGap: cham,
+      nhac: cham
+          ? 'Máy chủ xử lý chậm, hãy đi chậm hơn nữa'
+          : dem
+              ? 'Đi chậm dọc khu vực · cây viền đỏ có số là đã đếm'
+              : _tt == BuocDem.sanSang
+                  ? 'Đứng trước cây đầu tiên, cầm máy hướng thẳng xuống đất'
+                  : '',
+      onBatDau: _batDau,
+      onDung: _dung,
     );
   }
-
-  Widget _nutChinh() => switch (_tt) {
-        _TrangThai.dangMoCamera => FilledButton(
-            onPressed: null, child: const Text('Đang mở camera...')),
-        _TrangThai.sanSang => FilledButton.icon(
-            onPressed: _batDau,
-            style: FilledButton.styleFrom(
-                backgroundColor: Mau.laNon,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Bo.lon))),
-            icon: const Icon(Icons.play_arrow_rounded, size: 32),
-            label: const Text('Bắt đầu đếm',
-                style: TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700)),
-          ),
-        _TrangThai.dangKetNoi => FilledButton(
-            onPressed: null, child: const Text('Đang kết nối máy chủ...')),
-        _TrangThai.dangDem => FilledButton.icon(
-            onPressed: _dung,
-            style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Bo.lon))),
-            icon: const Icon(Icons.stop_rounded, size: 32),
-            label: const Text('Dừng và lưu',
-                style: TextStyle(
-                    fontFamily: Chu.font,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700)),
-          ),
-        _TrangThai.dangLuu => FilledButton.icon(
-            onPressed: null,
-            icon: const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.5)),
-            label: const Text('Đang lưu kết quả...'),
-          ),
-      };
-}
-
-/// Vẽ viền và số ID từng cây lên màn hình camera.
-///
-/// Cây đã được đếm: viền đỏ đậm, chấm tâm, ô số ID — giống ảnh và video
-/// kết quả. Không tô màu bên trong để vẫn nhìn rõ lá thật.
-/// Cây máy đã thấy nhưng chưa đủ số khung hình: viền trắng mảnh, chưa
-/// đánh số — người dùng biết nên giữ máy thêm một chút.
-class _VeCay extends CustomPainter {
-  final Map<String, dynamic>? khung;
-  _VeCay(this.khung);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = khung;
-    if (k == null) return;
-    final w = (k['w'] as num).toDouble();
-    final h = (k['h'] as num).toDouble();
-    if (w <= 0 || h <= 0) return;
-
-    // Đổi toạ độ ảnh sang toạ độ màn hình (phủ kín khung, cắt phần thừa).
-    final tl = math.max(size.width / w, size.height / h);
-    final dx = (size.width - w * tl) / 2;
-    final dy = (size.height - h * tl) / 2;
-    Offset doi(num x, num y) => Offset(dx + x * tl, dy + y * tl);
-
-    final butDo = Paint()
-      ..color = Mau.vienCay
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeJoin = StrokeJoin.round;
-    final butTrang = Paint()
-      ..color = Colors.white.withValues(alpha: 0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final toDo = Paint()..color = Mau.vienCay;
-    final vienTam = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-
-    for (final c in (k['cay'] as List)) {
-      final so = (c['so'] as num?)?.toInt();
-      final vien = (c['vien'] as List?) ?? const [];
-      final tam = c['tam'] as List;
-      final oTam = doi(tam[0] as num, tam[1] as num);
-
-      var trai = oTam.dx;
-      var tren = oTam.dy;
-      if (vien.length >= 3) {
-        final duong = Path();
-        for (var i = 0; i < vien.length; i++) {
-          final d = vien[i] as List;
-          final o = doi(d[0] as num, d[1] as num);
-          if (i == 0) {
-            duong.moveTo(o.dx, o.dy);
-          } else {
-            duong.lineTo(o.dx, o.dy);
-          }
-          trai = math.min(trai, o.dx);
-          tren = math.min(tren, o.dy);
-        }
-        duong.close();
-        canvas.drawPath(duong, so == null ? butTrang : butDo);
-      }
-      if (so == null) continue;
-
-      canvas.drawCircle(oTam, 6, toDo);
-      canvas.drawCircle(oTam, 6, vienTam);
-
-      final chu = TextPainter(
-        text: TextSpan(
-          text: '$so',
-          style: const TextStyle(
-              fontFamily: Chu.font,
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w800),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final o = Rect.fromLTWH(
-        trai,
-        math.max(0.0, tren - chu.height - 8),
-        chu.width + 12,
-        chu.height + 6,
-      );
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(o, const Radius.circular(4)), toDo);
-      chu.paint(canvas, Offset(o.left + 6, o.top + 3));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_VeCay cu) => cu.khung != khung;
 }

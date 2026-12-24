@@ -4,11 +4,9 @@ import '../api.dart';
 import '../theme.dart';
 
 /// Khung gợi ý việc cần làm: trồng dặm, tỉa bớt bao nhiêu cây.
-/// nenToi = true khi đặt trên khối màu đầu màn kết quả (chữ trắng).
 class TheGoiY extends StatelessWidget {
   final GoiY g;
-  final bool nenToi;
-  const TheGoiY(this.g, {super.key, this.nenToi = false});
+  const TheGoiY(this.g, {super.key});
 
   IconData get _icon => switch (g.hanhDong) {
         'dam' => Icons.add_circle_outline_rounded,
@@ -32,15 +30,12 @@ class TheGoiY extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mau = nenToi ? Colors.white : Mau.theoTrangThai(_tt);
-    final chu = nenToi ? Colors.white : Mau.chu;
+    final mau = Mau.chuTrangThai(_tt);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: nenToi
-            ? Colors.white.withValues(alpha: 0.14)
-            : Mau.nenTrangThai(_tt),
+        color: Mau.nenTrangThai(_tt),
         borderRadius: BorderRadius.circular(Bo.nho),
       ),
       child: Row(
@@ -64,7 +59,7 @@ class TheGoiY extends StatelessWidget {
                         fontFamily: Chu.font,
                         fontSize: 14.5,
                         height: 1.4,
-                        color: chu)),
+                        color: Mau.chu)),
               ],
             ),
           ),

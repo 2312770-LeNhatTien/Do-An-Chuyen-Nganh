@@ -33,8 +33,9 @@ class DongLanDo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = l.thoiDiem;
+    // tên khu vực đứng đầu để không bị cắt, tên vườn xuống dòng dưới
     final tieuDe = hienKhuVuc
-        ? '${l.viTri} · ${l.tenNguonNgan}'
+        ? '${l.tenHienThiKhuVuc} · ${l.tenNguonNgan}'
         : l.tenNguon;
     final soLieu = <String>[
       '${l.soCay} cây',
@@ -42,11 +43,13 @@ class DongLanDo extends StatelessWidget {
       if (l.doChePhu != null) 'phủ ${l.doChePhu!.toStringAsFixed(0)}%',
     ].join(' · ');
     final gio = <String>[
-      if (hienNgay) '${haiSo(t.day)}/${haiSo(t.month)}',
-      '${haiSo(t.hour)}:${haiSo(t.minute)}',
+      '${hienNgay ? '${t.day}/${t.month} ' : ''}${haiSo(t.hour)}:${haiSo(t.minute)}',
       // ghi chú vị trí đo (vd "Luống 1 - giữa") có ích hơn tên người đo,
       // vì ai cũng chỉ thấy lần đo của mình
-      if (l.ghiChu.isNotEmpty) l.ghiChu,
+      if (l.ghiChu.isNotEmpty)
+        l.ghiChu
+      else if (hienKhuVuc && (l.tenVuon ?? '').isNotEmpty)
+        l.tenVuon!,
     ].join(' · ');
 
     return Padding(
@@ -97,22 +100,19 @@ class DongLanDo extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(Icons.schedule_rounded,
-                          size: 13, color: Mau.chuNhat),
-                      const SizedBox(width: 4),
                       Expanded(
                         child: Text(gio,
-                            style: Chu.phu.copyWith(fontSize: 12.5),
+                            style: Chu.phu,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
                       ),
+                      const SizedBox(width: KC.s),
+                      NhanTrangThai(l.trangThai),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: KC.s),
-            NhanTrangThai(l.trangThai),
           ],
         ),
       ),

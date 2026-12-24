@@ -50,9 +50,8 @@ class _ManHinhKetQuaLoatState extends State<ManHinhKetQuaLoat> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: Mau.gradientLa,
+              color: Mau.laGia,
               borderRadius: BorderRadius.circular(Bo.lon),
-              boxShadow: Bong.noi,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

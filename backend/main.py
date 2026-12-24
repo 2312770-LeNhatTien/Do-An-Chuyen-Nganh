@@ -582,6 +582,7 @@ async def dem_truc_tiep_offline(
     so_cay: int = Form(...),
     trung_binh_moi_khung: float = Form(...),
     loai_cay: str = Form(""),
+    che_phu: float = Form(-1),
     khu_vuc_id: str = Form(""),
     che_do_dien_tich: str = Form("chieu_cao"),
     chieu_cao_nguoi_cm: float = Form(165.0),
@@ -608,7 +609,7 @@ async def dem_truc_tiep_offline(
         anh_bgr = _thu_nho_anh(_doc_anh(await _doc_tep(anh, config.ANH_TOI_DA_MB, "image")))
     return await asyncio.to_thread(
         _luu_truc_tiep_offline, ma=ma, luc_chup=luc_chup, so_cay=so_cay,
-        trung_binh=trung_binh_moi_khung, loai_cay=loai_cay,
+        trung_binh=trung_binh_moi_khung, loai_cay=loai_cay, che_phu=che_phu,
         khu_vuc_id=khu_vuc_id, anh_bgr=anh_bgr, nguoi_do_id=nd["id"],
         che_do_dien_tich=che_do_dien_tich,
         chieu_cao_nguoi_cm=chieu_cao_nguoi_cm, dien_tich_m2=dien_tich_m2)
@@ -619,13 +620,15 @@ def _kiem_tra_so_lieu_offline(so_cay, trung_binh):
         raise HTTPException(400, "Số liệu đếm không hợp lệ")
 
 
-def _luu_truc_tiep_offline(*, ma, luc_chup, so_cay, trung_binh, loai_cay,
+def _luu_truc_tiep_offline(*, ma, luc_chup, so_cay, trung_binh, loai_cay, che_phu,
                            khu_vuc_id, anh_bgr, nguoi_do_id, che_do_dien_tich,
                            chieu_cao_nguoi_cm, dien_tich_m2):
     kv_id, loai_rau = _khu_vuc_va_loai_rau(khu_vuc_id, nguoi_do_id)
     thong_tin = {"trung_binh_moi_khung": trung_binh,
                  "loai_cay": loai_cay or None,
                  "dem_tren_dien_thoai": True}
+    if 0 <= che_phu <= 100:      # app ban cu khong gui thi bo trong
+        thong_tin["che_phu_tb"] = round(che_phu, 1)
     khung = [anh_bgr] if anh_bgr is not None else []
     return _luu_ket_qua_ca_khu_vuc(
         ma, "truc_tiep", so_cay, thong_tin, khung, [], None,

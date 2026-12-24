@@ -114,7 +114,7 @@ class _BangChonState extends State<_BangChon> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                    gradient: Mau.gradientLa,
+                    color: Mau.laGia,
                     borderRadius: BorderRadius.circular(12)),
                 child: Icon(widget.iconKhong, color: Colors.white),
               ),

@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 /// Bảng màu nông nghiệp: xanh rêu, xanh bơ cho cây; terracotta nhạt và
@@ -15,6 +13,7 @@ class Mau {
   // --- đất ---
   static const datBazan = Color(0xFFC4704F); // terracotta — nút xoá, cảnh báo
   static const datKho = Color(0xFFD9A23B); // vàng đất — mẹo, lưu ý
+  static const datDam = Color(0xFFA24A2B); // terracotta đậm, dùng cho chữ
   static const terracottaNhat = Color(0xFFF3DED3);
 
   // --- trạng thái mật độ: đỏ và vàng tươi cho khỏi lẫn nhau ---
@@ -87,32 +86,13 @@ class Mau {
         'thua' => Icons.open_in_full_rounded,
         _ => Icons.help_outline_rounded,
       };
-
-  /// Chuyển màu xanh dùng cho nút chính và khối nổi bật.
-  static const gradientLa = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF4E7135), Color(0xFF2F4A20)],
-  );
-}
-
-/// Bóng đổ mềm, nhiều lớp nhẹ chồng lên nhau cho cảm giác nổi tự nhiên.
-class Bong {
-  static const mem = [
-    BoxShadow(color: Color(0x0F2B3A1E), blurRadius: 24, offset: Offset(0, 10)),
-    BoxShadow(color: Color(0x0A2B3A1E), blurRadius: 4, offset: Offset(0, 1)),
-  ];
-  static const noi = [
-    BoxShadow(color: Color(0x262B3A1E), blurRadius: 28, offset: Offset(0, 14)),
-    BoxShadow(color: Color(0x0F2B3A1E), blurRadius: 6, offset: Offset(0, 2)),
-  ];
 }
 
 /// Độ bo góc dùng chung.
 class Bo {
-  static const nho = 12.0;
-  static const vua = 18.0;
-  static const lon = 24.0;
+  static const nho = 10.0;
+  static const vua = 14.0;
+  static const lon = 16.0;
 }
 
 /// Thang chữ — Be Vietnam Pro, phông thiết kế riêng cho tiếng Việt.
@@ -123,10 +103,10 @@ class Chu {
 
   static const conSoLon = TextStyle(
       fontFamily: font,
-      fontSize: 96,
+      fontSize: 56,
       fontWeight: FontWeight.w800,
-      height: 0.95,
-      letterSpacing: -4);
+      height: 1,
+      letterSpacing: -2);
   static const conSo = TextStyle(
       fontFamily: font,
       fontSize: 32,
@@ -170,7 +150,7 @@ class KC {
   static const le = EdgeInsets.symmetric(horizontal: 20);
 }
 
-/// Thẻ nền sáng, bo góc lớn, bóng mềm — khối cơ bản của mọi màn hình.
+/// Thẻ nền sáng, viền mảnh — khối cơ bản của mọi màn hình.
 class TheMem extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -194,8 +174,7 @@ class TheMem extends StatelessWidget {
       decoration: BoxDecoration(
         color: mau,
         borderRadius: r,
-        boxShadow: Bong.mem,
-        border: Border.all(color: const Color(0x0D2B3A1E)),
+        border: Border.all(color: Mau.vien),
       ),
       child: Material(
         color: Colors.transparent,
@@ -204,45 +183,6 @@ class TheMem extends StatelessWidget {
           onTap: onTap,
           borderRadius: r,
           child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// Lớp kính mờ: làm nhoè phần phía sau, phủ một lớp sáng trong suốt.
-/// Dùng cho bảng điều khiển trên camera và thanh điều hướng.
-class KinhMo extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double bo;
-  final bool toi; // true = kính tối (đặt trên camera)
-
-  const KinhMo({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.bo = Bo.lon,
-    this.toi = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(bo),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: toi
-                ? Colors.black.withValues(alpha: 0.38)
-                : Colors.white.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(bo),
-            border: Border.all(
-                color: Colors.white.withValues(alpha: toi ? 0.18 : 0.6)),
-          ),
-          child: child,
         ),
       ),
     );
@@ -309,7 +249,7 @@ ThemeData taoTheme() {
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: Mau.laGia,
       foregroundColor: Colors.white,
-      elevation: 4,
+      elevation: 2,
       extendedTextStyle: TextStyle(
           fontFamily: Chu.font, fontSize: 15, fontWeight: FontWeight.w700),
     ),
